@@ -76,7 +76,7 @@ def build_read_plan(
 
 
 def decode_words(
-    spec: RegisterSpec, words: tuple[int, ...], *, word_order: str = "big"
+    spec: RegisterSpec, words: tuple[int, ...], *, word_order: str = "little"
 ) -> tuple[int, RawValue]:
     """Decode signed/unsigned NIBE data and apply its CSV divisor."""
     if len(words) != spec.width:

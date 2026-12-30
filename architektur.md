@@ -1,7 +1,7 @@
 # Architekturentwurf – NIBE Custom Integration
 
 **Phase:** 3 – Architektur  
-**Status:** Phase 4 umgesetzt; Praxisprüfung an der Anlage steht aus  
+**Status:** Live-Test erfolgreich; register-specific corrections incorporated  
 **Zielversion Home Assistant Core:** 2026.12.4
 **Grundlage:** `registermatrix.csv` und `registeruebersicht.md` aus Phasen 1–2
 
@@ -65,7 +65,7 @@ Die Definition enthält mindestens: Originaltitel, Registertyp, Adresse, CSV-Roh
 4. Größere Lücken in getrennte Blöcke aufteilen, damit nicht versehentlich reservierte oder unlesbare Adressen mitgelesen werden.
 5. 32-Bit-Werte benötigen zwei 16-Bit-Register; dafür muss die Wortreihenfolge aus NIBE-/Anlagenkonfiguration bekannt sein.
 
-Jeder Snapshot bewahrt den Rohwert und den skalierten Wert. Der Rohwert bleibt für Diagnose und Statuscodierungen verfügbar. Vorzeichen- und Breitenumwandlung geschieht anhand des CSV-Datentyps; der Divisionsfaktor wird erst auf den dekodierten Zahlenwert angewendet. Typ `-` bleibt unbekannt und wird nicht automatisch interpretiert.
+Jeder Snapshot bewahrt den Rohwert und den skalierten Wert. Der Rohwert bleibt für Diagnose und Statuscodierungen verfügbar. Vorzeichen- und Breitenumwandlung geschieht anhand des CSV-Datentyps; der Divisionsfaktor wird erst auf den dekodierten Zahlenwert angewendet. Für bestätigte 32-Bit-Werte ist `little` die Anlagenvoreinstellung (Live-Test: Register 1489=3880 und Gradminuten=-105,2). Typ `-` bleibt unbekannt und wird nicht automatisch interpretiert. Unmögliche Sensorwerte `-32760` bei 1481 und `-32768` bei 1802 werden als ungültig/unavailable ausgewiesen; für 1481 wird kein nicht dokumentierter Bitmaskenwert angenommen.
 
 ### Schreibpfad
 
@@ -106,15 +106,16 @@ Eine Entity-Plattform veröffentlicht die ausgewählten relevanten Register auch
 
 ## 8. Verzeichnis- und Releaseplanung
 
-Phase 4 implementiert Config Flow, gemeinsame native Modbus-Unit, Registerdecoder, Coordinator sowie read-only Sensoren für offene Datenquellen. Der Options-Flow schaltet Diagnosewerte ein/aus und enthält eine standardmäßig deaktivierte Option für Register 56, Codes 0–2. Kombinierter Betriebszustand und abgeleiteter COP bleiben aus, bis ihre Datenquellen praktisch verifiziert sind. Als Nächstes folgt die Praxisprüfung am VVM S320/F2050-6/ERS10-400; dabei werden Registeradresse, Rohwert, Skalierung, Wortreihenfolge und Anlagenanzeige verglichen.
+Phase 4 implementiert Config Flow, gemeinsame native Modbus-Unit, Registerdecoder, Coordinator sowie read-only Sensoren für offene Datenquellen. Die Live-Prüfung bestätigt die Zuordnung VVM S320/F2050-6/ERS10-400 und die 32-Bit-Wortreihenfolge `little` für Register 11 und 1489. Aktuelle Leistungsaufnahme (2305), stündliche thermische Energie (2283/2285) und eine Summe daraus sind sichtbar. Weitere Verifikationen betreffen die Energieeinheit/Quelle, Register 1491 und die ungültigen BT17-/1802-Werte. Register 56 bleibt optional und standardmäßig deaktiviert.
 
 ## 9. Offene Punkte für die Praxisprüfung
 
 1. Verbindungsaufbau über Core 2026.12.4 und die native `modbus`-Integration.
 2. NIBE Modbus-40 Host, Port und Unit-ID werden im Config Flow zur Laufzeit abgefragt; keine Adressen oder Zugangsdaten ins Repository schreiben.
-3. 32-Bit-Wortreihenfolge prüfen, besonders bei Registern 1491, 2305 und 2408.
-4. Register 1802 BP8/BP2-Bezeichnerkonflikt und Register 1491 Datentyp/Faktor mit Modell- und Firmwarestand abgleichen.
-5. Rohwerte von 104/694/1484 sowie ERS-Werte und COP-Quellen mit Anlagenanzeige und Datenquelle vergleichen. Offene Codes bleiben bis zum Ergebnis Zahlenwerte ohne erfundene Semantik.
+3. Die `little`-Wortreihenfolge ist an 11 und 1489 bestätigt; noch mit 1491, 2305 und 2408 abgleichen.
+4. Register 1802 BP8/BP2-Bezeichnerkonflikt bleibt offen. Werte -32760 (1481) und -32768 (1802) als ungültige Rohwerte beobachten und Quelle/Status am Regler verifizieren.
+5. Den gemeldeten 2842,0-kWh-Wert seiner Controlleranzeige und seinem Register zuordnen. 2305 ist als aktuelle Leistungsaufnahme in kW separat geführt.
+6. Rohwerte von 104/694/1484 sowie ERS-Werte und übrige COP-Quellen weiter mit Anlagenanzeige und Datenquelle vergleichen. Offene Codes bleiben Zahlenwerte ohne erfundene Semantik.
 
 ## Quellen
 
@@ -126,4 +127,4 @@ Phase 4 implementiert Config Flow, gemeinsame native Modbus-Unit, Registerdecode
 
 ---
 
-**Entscheidung:** Phase 4 ist als read-only Integrationsgrundlage umgesetzt. Die konkrete Datenquelle und Skalierung sind noch nicht an der Anlage verifiziert; daraus werden bis zur Praxisprüfung keine weitergehenden Zustände oder COP-Sensoren abgeleitet.
+**Entscheidung:** Der Live-Test bestätigt die Basisintegration und die genannten Messwerte. Fehlende beziehungsweise ungültige Quellen bleiben sichtbar und roh nachvollziehbar; vollständige Betriebszustands- und COP-Ableitungen warten auf weitere Quellenprüfung.

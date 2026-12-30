@@ -9,12 +9,21 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_SHOW_DIAGNOSTICS
+from .const import (
+    CONF_SHOW_DIAGNOSTICS,
+    DEVICE_MODELS,
+    DEVICE_NAMES,
+    DOMAIN,
+    DeviceKey,
+)
 from .coordinator import NibeCoordinator
 from .entity import NibeEntity
+from .modbus import RegisterReading
 from .registers import REGISTERS, RegisterSpec
 
 DEVICE_CLASSES = {
@@ -37,11 +46,13 @@ async def async_setup_entry(
     """Create the selected read-only sensors."""
     coordinator: NibeCoordinator = entry.runtime_data.coordinator
     show_diagnostics = entry.options.get(CONF_SHOW_DIAGNOSTICS, True)
-    async_add_entities(
+    entities: list[SensorEntity] = [
         NibeRegisterSensor(coordinator, spec)
         for spec in REGISTERS
         if (show_diagnostics or not spec.diagnostic)
-    )
+    ]
+    entities.append(NibeThermalEnergyLastHourSensor(coordinator))
+    async_add_entities(entities)
 
 
 class NibeRegisterSensor(NibeEntity, SensorEntity):
@@ -64,3 +75,66 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
         """Return the decoded value; unknown enums remain numeric."""
         reading = self.reading
         return reading.value if reading else None
+
+
+class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
+    """Add heating and domestic-hot-water energy produced in the current hour."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Erzeugte thermische Energie letzte Stunde"
+    _attr_native_unit_of_measurement = "kWh"
+    _attr_entity_registry_visible_default = True
+
+    def __init__(self, coordinator: NibeCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.entry.entry_id}_thermal_energy_last_hour_total"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{DeviceKey.VVM.value}")},
+            manufacturer="NIBE",
+            model=DEVICE_MODELS[DeviceKey.VVM],
+            name=DEVICE_NAMES[DeviceKey.VVM],
+        )
+
+    @property
+    def _source_readings(
+        self,
+    ) -> tuple[RegisterReading | None, RegisterReading | None] | None:
+        """Return the two energy-log sources used by this sum."""
+        if self.coordinator.data is None:
+            return None
+        readings = self.coordinator.data.readings
+        return (
+            readings.get("energy_heat_produced_last_hour"),
+            readings.get("energy_dhw_produced_last_hour"),
+        )
+
+    @property
+    def available(self) -> bool:
+        """Require both source registers for a complete sum."""
+        sources = self._source_readings
+        return super().available and sources is not None and all(
+            reading is not None and reading.error is None and reading.value is not None
+            for reading in sources
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Sum the NIBE heating and hot-water energy values in kWh."""
+        sources = self._source_readings
+        if sources is None or any(
+            reading is None or reading.error is not None or reading.value is None
+            for reading in sources
+        ):
+            return None
+        return round(
+            sum(float(reading.value) for reading in sources if reading is not None), 2
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """Show exact register sources and the addition used."""
+        return {
+            "source_registers": [2283, 2285],
+            "calculation": "heating energy + domestic hot water energy",
+            "time_window": "NIBE energy log: last/current hour",
+        }

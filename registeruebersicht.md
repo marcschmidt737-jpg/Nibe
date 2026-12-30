@@ -62,24 +62,30 @@ Quelle: `modbus_addresses_all_20261230-06920625175027-1.csv`. Vollständige TSV-
 4. COP: 1806 ist Leistung, doch Quelle erklärt nicht zuverlässig elektrische vs. thermische Grenze. Für Perioden-COP müssen die Stundenwerte 2283/2285 und 2291/2293 sowie Zusatzheizung 2299/2301 auf gleiche Systemgrenze und Update-/Resetverhalten geprüft werden.
 5. 2408-Komponentenwert weicht von älterer offizieller NIBE-Liste (2307) ab; die Referenz-ID 32409 passt zur CSV-Adresse 2408 über Offset +30001. CSV-Version und Gerätefirmware sollten dokumentiert werden.
 6. Register 1491: Export nennt u32/Faktor 1 h; veröffentlichte NIBE S-Series-Unterlagen listen für Adresse 1491 Faktor 10 und je nach Tabelle s32/u32. Modell-/Firmwarestand prüfen.
-7. Die CSV enthält keine Wortreihenfolge für 32-Bit-Werte. NIBE dokumentiert eine Word-Swap-Einstellung in Modbus 40; konkreten Wert/Transportweg am vorhandenen System prüfen.
+7. Die CSV enthält keine Wortreihenfolge für 32-Bit-Werte. Der Live-Test bestätigt für Register 1489 und 11 `little`; Register 1491, 2305 und 2408 sind mit derselben Einstellung noch zu vergleichen.
 
 ## Prüfstatus und Änderungsübersicht
 
-`confirmed` = Nutzer- oder NIBE-Quelle bestätigt die angegebene Bedeutung/Zuordnung; `probable` = plausible relevante Auswahl, aber nicht vollständig an Modell/Firmware bestätigt; `unknown` = Bedeutung, Codierung oder Schreibzugriff offen; `excluded` = laut Projektumfang nicht auswählen. Aktueller Stand: 6 confirmed, 30 probable, 549 unknown, 308 excluded. Register 1802 wurde wegen des ungeklärten BP8/BP2-Bezeichnerkonflikts auf `unknown` gesetzt. Der Status bezieht sich auf die jeweilige Registerauswahl, nicht auf Verfügbarkeit in jeder Firmware.
+`confirmed` = Nutzer- oder NIBE-Quelle bestätigt die angegebene Bedeutung/Zuordnung; `probable` = plausible relevante Auswahl, aber nicht vollständig an Modell/Firmware bestätigt; `unknown` = Bedeutung, Codierung oder Schreibzugriff offen; `excluded` = laut Projektumfang nicht auswählen. Aktueller Stand: 8 confirmed, 28 probable, 549 unknown, 308 excluded. Live-Test bestätigte Register 11 und 1489 einschließlich Wortreihenfolge; Register 1802 bleibt wegen des BP8/BP2-Konflikts auf `unknown`.
 
 - Register 20 wird als `(MODBUS_HOLDING_REGISTER, 20)` Kühlgradminuten ausgeschlossen. `(MODBUS_INPUT_REGISTER, 20)` bleibt Fortluft AZ30-BT21.
 - Register 550/551 bleiben Temperatursensoren in °C, keine Druckwerte in bar. Druckregister separat: 1801 (BP4, bar) und 1802 (CSV nennt BP8, bar; NIBE-Unterlage nennt ID 1802 BP2 – Namensabweichung offen).
 - Es gibt keine doppelten `(Registertyp, Adresse)`-Paare in den 893 Zeilen. 64 numerische Adressen kommen in beiden Registern vor und bleiben als getrennte Einträge erhalten. Kein Divisionsfaktor 0 und keine widersprüchlichen numerischen Min/Max-Grenzen gefunden. 361 Zeilen haben Min/Max `0/0`; das ist als fehlende oder nicht spezifizierte Grenze zu behandeln, nicht als belegter Einzelwertbereich. 5 Datentypen sind im Export als `-` nicht spezifiziert (67, 1561, 5393, 5397, 5401); diese wurden nicht ergänzt. Register 1491 weicht zusätzlich von der veröffentlichten NIBE-S-Series-Tabelle ab (Faktor/Datentyp), deshalb bleibt die Laufzeitdecodierung offen.
 - Die Rohdatenquelle wurde nicht verändert. Der ursprüngliche Export liegt nicht im Workspace/Repository; ausgewertet wurde die bereitgestellte Datei auf dem Desktop.
-- Für 32-Bit-Werte bleibt Wortreihenfolge offen. NIBE Modbus 40 beschreibt eine Word-Swap-Einstellung; ihr Wert am konkreten System ist nicht bekannt.
+- Der Live-Test bestätigt für 32-Bit-Werte die Wortreihenfolge `little` (Register 11 und 1489). Weitere 32-Bit-Quellen mit anderer Semantik bleiben zu prüfen.
 - Laufzeitkorrekturen vorhandener Template-Sensoren werden nicht als Register oder Logik der Integration geführt.
 
 ## Phase 4: read-only Implementierung
 
 Die ausgewählten relevanten Register sind in der Custom Integration als Sensoren umgesetzt. Offene Werte, Codes und Datenquellen bleiben read-only und werden numerisch mit Rohworten sowie Prüfstatus als Entity-Attribute ausgegeben. Die Integration greift über Home Assistants native `modbus`-Integration auf Modbus TCP zu. Es werden keine Register beim Setup oder beim Polling geschrieben. Register 56 ist als einziger optionaler Schreibpfad standardmäßig deaktiviert und auf die NIBE-dokumentierten Codes 0–2 beschränkt.
 
-Die Praxisprüfung am angeschlossenen VVM S320/F2050-6/ERS10-400 steht noch aus. Besonders zu vergleichen sind 32-Bit-Wortreihenfolge, Register 1491, der Bezeichnerkonflikt 1802 sowie Rohwerte und Skalierung der COP-Quellen. Bis dahin werden daraus weder unbekannte Enum-Bedeutungen noch ein Gesamtmodus oder COP berechnet.
+## Live-Test: bestätigte Korrekturen
+
+- **F2050-6:** Verdichterstarts 1489 sind mit 32-Bit-Wortreihenfolge `little` korrekt 3880. Register 1481 BT17 wird laut NIBE als s16 mit Faktor 10 gelesen. Der Live-Rohwert `-32760` (`0x8008`) ergibt -3276,0 °C und ist physikalisch ungültig. NIBE dokumentiert für diesen Wert keine zusätzliche Bitmaske; deshalb zeigt die Integration ihn unavailable und bewahrt die Rohwörter in Attributen. Register 1802 lieferte -3276,8 bar (= s16-Minimum -32768), ebenfalls ungültig/unavailable. Die BP8/BP2-Bezeichnerabweichung bleibt offen.
+- **VVM S320:** Gradminuten Register 11 ergeben mit `little` den erwarteten Wert -105,2 GM. Register 2305 wird als aktuelle elektrische Leistungsaufnahme in kW angezeigt. 2283 und 2285 zeigen erzeugte Wärme für Heizung bzw. Warmwasser in kWh; ein zusätzlicher Sensor summiert beide Quellen. Der gemeldete Wert 2842,0 kWh ist nicht direkt mit 2305 in kW vergleichbar; die genaue Anzeige/Registerquelle muss noch zugeordnet werden.
+- **ERS10-400:** Die Live-Werte waren plausibel. Ventilationsmodus 104 blieb Rohwert 0, während die Anlage 40 % Zuluft und 38 % Abluft zeigte. Daraus wird kein Enum für Register 104 abgeleitet.
+
+Weitere Praxisprüfungen betreffen Register 1491, die Energieeinheit/Quelle und die übrigen COP-Datenquellen. Ein Gesamtmodus oder COP wird weiterhin nicht aus ungeprüften Quellen berechnet.
 
 ## Ergebnisse der Internetrecherche
 

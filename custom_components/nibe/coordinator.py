@@ -67,7 +67,7 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
         readings: dict[str, RegisterReading] = {}
         failures: list[str] = []
         successful_blocks = 0
-        word_order = self.entry.options.get(CONF_WORD_ORDER, "big")
+        word_order = self.entry.options.get(CONF_WORD_ORDER, "little")
 
         for block in READ_PLAN:
             block_name = f"{block.register_type.value}:{block.start}+{block.count}"
@@ -106,6 +106,17 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
                         raw_value=None,
                         value=None,
                         error=str(err),
+                    )
+                    continue
+                if raw_value in spec.invalid_raw_values:
+                    error = f"NIBE returned invalid raw value {raw_value}"
+                    LOGGER.warning("NIBE register %s: %s", spec.key, error)
+                    readings[spec.key] = RegisterReading(
+                        spec=spec,
+                        raw_words=raw_words,
+                        raw_value=raw_value,
+                        value=None,
+                        error=error,
                     )
                     continue
                 readings[spec.key] = RegisterReading(

@@ -1,6 +1,14 @@
 # NIBE Custom Integration
 
-Phase 4 read-only implementation for the NIBE VVM S320, F2050-6 and ERS10-400 setup. Target Home Assistant Core: **2026.12.4**. The integration uses Home Assistant's native `modbus` integration and its shared Modbus unit API; it does not open a separate Modbus connection.
+Read-only NIBE integration for Home Assistant Core **2026.12.4**.
+
+## Kompatibilität
+
+- NIBE F2050 (live geprüft: F2050-6)
+- NIBE VVM S320
+- NIBE ERS10-400
+
+The integration uses Home Assistant's native `modbus` integration and its shared Modbus unit API; it does not open a separate Modbus connection.
 
 ## Install for the practical check
 
@@ -21,7 +29,15 @@ Register 56 is the only optional write path. Its select entity is disabled by de
 
 - **Show diagnostic register sensors:** enabled by default.
 - **Enable verified control entities:** disabled by default.
-- **32-bit word order:** `big` by default; confirm against the controller before interpreting 32-bit values.
+- **32-bit word order:** `little` by default. The live test confirmed this with compressor starts (1489 = 3880) and degree minutes (-105.2 GM).
+
+## Live-test values and energy sensors
+
+The live test confirmed a 16-bit word order of `little` for the two-word values 1489 and 11. NIBE documents suction-gas register 1481 as signed 16-bit with divisor 10. The live result `-3276.0 °C` corresponds to raw `-32760` (`0x8008`). No NIBE bit mask for this temperature is documented, so this out-of-range value is reported unavailable instead of being changed to a guessed temperature. Register 1802's `-3276.8 bar` is raw `-32768`, which is treated as an invalid sensor value.
+
+Register 2305 is surfaced as **Aktuelle elektrische Leistungsaufnahme** in kW. Thermal energy sensors are exposed for heating (2283) and domestic hot water (2285); **Erzeugte thermische Energie letzte Stunde** sums those two kWh sources. This is energy over the NIBE log interval, not instantaneous thermal power. Register 1806 is shown as **F2050 Leistung (Systemgrenze offen)** because its electrical versus thermal meaning is not verified.
+
+The reported `2842.0 kWh` cannot be compared directly with register 2305's current-power value in kW. Keep the 2842.0 kWh value attached to its exact controller screen/register source before changing 2305's unit or scale.
 
 ## Practical verification checklist
 
