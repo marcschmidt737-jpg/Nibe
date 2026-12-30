@@ -30,10 +30,12 @@ Record the NIBE model and firmware version and compare the entities with the con
 - Confirm temperatures and scaling for BT1, BT2, BT3, BT6 and BT7.
 - Compare F2050 temperatures, frequency and defrost raw value (1805); confirm codes 0/1/2 against actual defrost states.
 - Compare the raw QN10 value (2196) with heating and domestic-hot-water operation; do not treat it as the complete system mode.
+- Compare requested compressor frequencies (141, 301, 302 and 1854) with the active device and its displayed values.
 - Compare ERS temperatures and fan readings with the ERS10-400 display.
 - Capture raw words and check word order and scaling for 1489, 1491, 2305 and 2408.
 - Keep 1802's CSV BP8 versus published BP2 naming conflict open until the physical source is identified.
 - Record raw values for 104, 694 and 1484 without assigning meanings to undocumented codes.
+- Record 1129 as a raw domestic-hot-water mode value without assigning an enum.
 - Confirm the source and time-window behavior of energy-log registers before deriving COP.
 
 Do not treat a matching value alone as proof of the register meaning. Record the observed display/source, timestamp, raw words, decoded value and firmware version in the project notes. No Modbus write is needed for this verification.
