@@ -1,7 +1,8 @@
 # Architekturentwurf – NIBE Custom Integration
 
 **Phase:** 3 – Architektur  
-**Status:** Entwurf, keine Implementierung  
+**Status:** Phase 4 umgesetzt; Praxisprüfung an der Anlage steht aus  
+**Zielversion Home Assistant Core:** 2026.12.4
 **Grundlage:** `registermatrix.csv` und `registeruebersicht.md` aus Phasen 1–2
 
 ## 1. Architekturziele
@@ -36,13 +37,13 @@ custom_components/nibe/
 └── translations/en.json
 ```
 
-Die CSV bleibt das prüfbare Registerinventar. `registers.py` enthält nur die freigegebene Auswahl sowie technisch nötige Zustandsquellen. Jede Definition referenziert den Matrixeintrag mit Registertyp, Adresse und Prüfstatus. Die Originalspalten werden in Code nicht umbenannt oder überschrieben.
+Die CSV bleibt das prüfbare Registerinventar. `registers.py` enthält die ausgewählten Daten- und Diagnosequellen sowie technisch nötige Zustandsquellen. Jede Definition referenziert den Matrixeintrag mit Registertyp, Adresse und Prüfstatus. Die Originalspalten werden in Code nicht umbenannt oder überschrieben.
 
 ## 3. Modbus- und Home-Assistant-API
 
 Für aktuelle Home-Assistant-Versionen wird **kein eigener pymodbus-TCP-Client** und kein selbst geöffneter Socket vorgesehen. Die dokumentierte Richtung ist `modbus-connection` zusammen mit `homeassistant.components.modbus.async_get_unit`, damit Integrationen Verbindungen mit gleichen Linkparametern gemeinsam nutzen. Für den temporären Setup-Test ist `async_get_temporary_unit` vorgesehen. Die eigentliche Register-/Gerätebibliothek spricht über `ModbusUnit` und bleibt vom konkreten Backend getrennt. [Home Assistant: Modbus-Geräte](https://contributors.home-assistant.io/core/internals/modbus/)
 
-Home Assistant Core 2026.9 führte `async_get_unit` ein. `modbus.get_hub` ist seit Core 2026.10 deprecated und soll in Core 2027.10 entfernt werden. Deshalb ist `async_get_unit` die Ziel-API; die lokal installierte HA-Core-Version des Anlagenbetreibers ist vor Phase 4 noch zu prüfen. [Home Assistant: Modbus-Änderung](https://contributors.home-assistant.io/blog/2026/09/02/modbus-get-hub-deprecation/)
+Home Assistant Core 2026.9 führte `async_get_unit` und `async_get_temporary_unit` ein. Die Integration hängt deshalb von der nativen Core-Integration `modbus` ab und öffnet keinen eigenen Modbus-Socket. Zielversion ist Core 2026.12.4. `modbus.get_hub` ist seit Core 2026.10 deprecated und soll in Core 2027.10 entfernt werden. [Home Assistant: Modbus-Geräte](https://contributors.home-assistant.io/core/internals/modbus/), [Home Assistant: Modbus-Änderung](https://contributors.home-assistant.io/blog/2026/09/02/modbus-get-hub-deprecation/)
 
 Der Config Flow fragt Host, TCP-Port (Standard 502) und Unit-ID (Standard 1) ab. Die Validierung führt ausschließlich sichere Leseabfragen über eine temporäre Unit durch. Sie schreibt niemals Register. Eine doppelte Anlage wird über eine stabile eindeutige ID aus Host und Unit-ID verhindert. Das `ConfigEntry` hält laufende Objekte in `runtime_data`; Setup und Unload verwalten den Coordinator und dessen Ressourcen. [Home Assistant: Integrationskonzept](https://contributors.home-assistant.io/core/integrations/concepts/), [Runtime Data](https://contributors.home-assistant.io/core/quality-scale/runtime-data/)
 
@@ -68,7 +69,7 @@ Jeder Snapshot bewahrt den Rohwert und den skalierten Wert. Der Rohwert bleibt f
 
 ### Schreibpfad
 
-Schreiben ist standardmäßig deaktiviert. Ein Register darf nur freigeschaltet werden, wenn für genau dieses Registertyp-/Adresspaar Schreibzugriff, Datentyp, Wertebereich und Codierung belegt sind. Die Operation validiert den Wertebereich, protokolliert den Vorgang, schreibt über die gemeinsame ModbusUnit und liest unmittelbar zurück. Keine automatische Schreibaktion bei Setup oder Wiederverbindung.
+Schreiben ist standardmäßig deaktiviert. Alle Einträge mit offener Semantik oder ungeprüfter Quelle werden ausschließlich lesend als Sensoren veröffentlicht. Als einziger optionaler Schreibpfad ist Register 56 für die dokumentierten Werte 0–2 hinter einer Opt-in-Option vorgesehen; Werte 3/4 bleiben gesperrt. Die Operation prüft den Wert, schreibt über die gemeinsame ModbusUnit und liest unmittelbar zurück. Setup und Wiederverbindung schreiben nie.
 
 ## 5. Coordinator und Fehlerbehandlung
 
@@ -85,7 +86,7 @@ Für jede Entität wird `device_info` mit NIBE als Hersteller, passendem Modell 
 - **ERS10-400:** Vier AZ30-Temperaturen, Ist-Drehzahlen 2251/2252 und Prozent-Sollwerte für Abluft/Zuluftstufen. Register 104 bleibt ohne Enum; keine UI-Select-Stufen daraus ableiten, bis Codierung belegt ist.
 - **COP:** sechs vorgesehene abgeleitete Sensoren bleiben in der Architektur als späterer Bereich notiert. Keine Berechnungsformel wird festgelegt, bis 1806, 2305/2408 und die Energiebilanzgrenzen überprüft sind.
 
-Eine Entity-Plattform veröffentlicht nur Definitionen mit zulässigem Prüfstatus. `unknown`- oder `excluded`-Register werden nicht als normale Entitäten angelegt; diagnostische Kandidaten können erst nach Freigabe in die Auswahl gelangen.
+Eine Entity-Plattform veröffentlicht die ausgewählten relevanten Register auch dann als read-only Sensor, wenn die Verifikation noch offen ist. Der Status und Evidenzhinweis erscheinen in Entity-Attributen. `excluded`-Register bleiben ausgeschlossen. Unbekannte Enum-Werte werden als Zahlen angezeigt und nicht interpretiert.
 
 ## 7. Config Flow und Options Flow
 
@@ -105,15 +106,15 @@ Eine Entity-Plattform veröffentlicht nur Definitionen mit zulässigem Prüfstat
 
 ## 8. Verzeichnis- und Releaseplanung
 
-Phase 4 implementiert Config Flow, gemeinsamen Registerdecoder, Coordinator und zunächst read-only Sensoren. Schreibentitäten, kombinierter Betriebszustand, ERS-Auswahl und COP folgen jeweils erst nach den zugehörigen Verifikationen. Phase 5 ergänzt Mock-/Unit-Tests für Decoder, Statuslogik, Fehlerfälle, Gruppierung und Schreibschutz. Phase 6 ergänzt HACS-Metadaten, README, Changelog und private Repository-Installationshinweise.
+Phase 4 implementiert Config Flow, gemeinsame native Modbus-Unit, Registerdecoder, Coordinator sowie read-only Sensoren für offene Datenquellen. Der Options-Flow schaltet Diagnosewerte ein/aus und enthält eine standardmäßig deaktivierte Option für Register 56, Codes 0–2. Kombinierter Betriebszustand und abgeleiteter COP bleiben aus, bis ihre Datenquellen praktisch verifiziert sind. Als Nächstes folgt die Praxisprüfung am VVM S320/F2050-6/ERS10-400; dabei werden Registeradresse, Rohwert, Skalierung, Wortreihenfolge und Anlagenanzeige verglichen.
 
-## 9. Vor Phase 4 noch zu beschaffen/entscheiden
+## 9. Offene Punkte für die Praxisprüfung
 
-1. Installierte Home-Assistant-Core-Version; Ziel-API `async_get_unit` ist in Core 2026.9+ verfügbar.
-2. NIBE Modbus-40-Verbindungsparameter (Host, Port, Unit-ID) werden im Config Flow zur Laufzeit abgefragt; keine Adressen oder Zugangsdaten ins Repository schreiben.
-3. Word-swap-Einstellung der Anlage, vor allem für 32-Bit-Werte wie 1491, 2305 und 2408.
+1. Verbindungsaufbau über Core 2026.12.4 und die native `modbus`-Integration.
+2. NIBE Modbus-40 Host, Port und Unit-ID werden im Config Flow zur Laufzeit abgefragt; keine Adressen oder Zugangsdaten ins Repository schreiben.
+3. 32-Bit-Wortreihenfolge prüfen, besonders bei Registern 1491, 2305 und 2408.
 4. Register 1802 BP8/BP2-Bezeichnerkonflikt und Register 1491 Datentyp/Faktor mit Modell- und Firmwarestand abgleichen.
-5. Register 104/694/1484 Codes, ERS-Schreibzugriff, Standby-/Zusatzheizungsstatus sowie COP-Systemgrenzen klären.
+5. Rohwerte von 104/694/1484 sowie ERS-Werte und COP-Quellen mit Anlagenanzeige und Datenquelle vergleichen. Offene Codes bleiben bis zum Ergebnis Zahlenwerte ohne erfundene Semantik.
 
 ## Quellen
 
@@ -125,5 +126,4 @@ Phase 4 implementiert Config Flow, gemeinsamen Registerdecoder, Coordinator und 
 
 ---
 
-**Entscheidung:** Dies ist die Phase-3-Architektur. Sie enthält keine Implementierung und setzt keine offenen Registerannahmen als Fakten um.
-
+**Entscheidung:** Phase 4 ist als read-only Integrationsgrundlage umgesetzt. Die konkrete Datenquelle und Skalierung sind noch nicht an der Anlage verifiziert; daraus werden bis zur Praxisprüfung keine weitergehenden Zustände oder COP-Sensoren abgeleitet.

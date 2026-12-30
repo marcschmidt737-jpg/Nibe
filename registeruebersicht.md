@@ -54,7 +54,7 @@ Quelle: `modbus_addresses_all_20261230-06920625175027-1.csv`. Vollständige TSV-
 - **ERS10-400:** Vier AZ30-Temperaturkandidaten sowie ERS1 Abluft-/Zuluftventilatordrehzahl (Register 2251/2252); Stufenparameter 1021–1024 (Abluft) und 1038–1041 (Zuluft) bilden Prozent-Sollwerte für die Stufen 1–4; NIBE ModbusManager belegt in einem SMO40 Modell R/W. Register 104 Ventilationsmodus hat Bereich 0–4, aber die Enum-Codierung ist offen. Daher bleibt ein Laufzeit-Select für Stufe 1–4 noch ungeklärt.
 - **COP:** `Energieprotokoll – Tatsächlicher Energieverbrauch` (2305) ist elektrische Gesamtleistungs-Kandidat; Komponentenwert 2408 separat als Diagnose und nicht addieren. Entity-Suffixe 32306/32409 entsprechen exakt den CSV-Adressen +30001. Die ältere offizielle S-Series-V1.1 Liste nennt Komponentenwert jedoch bei 2307, nicht 2408; daher gewinnt für diese Integration die bereitgestellte CSV samt passender Referenz-ID, aber der Registerstand ist zu dokumentieren. `Leistung (EB101-EP14)` (1806) ist mit `sensor.power_eb101_ep14_31807` verknüpft (ebenfalls +30001), seine thermische oder elektrische Systemgrenze ist aus NIBE-Unterlagen nicht eindeutig. Register 2283/2285 liefern erzeugte Energie der letzten Stunde; 2291/2293 verbrauchte Energie für Heizung/Brauchwasser, 2299/2301 Zusatzheizung. Für Perioden-COP muss geprüft werden, ob die Grenzen zusammenpassen und wie die Stundenwerte aktualisiert/zurückgesetzt werden.
 
-## Noch offene Verifikationen vor Implementierung
+## Noch offene Verifikationen vor Praxisprüfung
 
 1. Register 56: Werte 0–2 sind NIBE-belegt (klein/mittel/groß), aber CSV gibt den Bereich bis 4 an; Bedeutung von 3/4 bleibt offen. Register 694 hat Bereich 0/1, aber keine belegte Semantik.
 2. Betriebszustand: QN10 (2196) unterscheidet Heizung/Brauchwasser; der Enum von Verdichterstatus 1484 und die sichere Standby-/Zusatzheizungslogik sind noch zu bestätigen. Abtauung 1805 ist verifiziert.
@@ -66,7 +66,7 @@ Quelle: `modbus_addresses_all_20261230-06920625175027-1.csv`. Vollständige TSV-
 
 ## Prüfstatus und Änderungsübersicht
 
-`confirmed` = Nutzer- oder NIBE-Quelle bestätigt die angegebene Bedeutung/Zuordnung; `probable` = plausible relevante Auswahl, aber nicht vollständig an Modell/Firmware bestätigt; `unknown` = Bedeutung, Codierung oder Schreibzugriff offen; `excluded` = laut Projektumfang nicht auswählen. Aktueller Stand: 6 confirmed, 31 probable, 548 unknown, 308 excluded. Der Status bezieht sich auf die jeweilige Registerauswahl, nicht auf Verfügbarkeit in jeder Firmware.
+`confirmed` = Nutzer- oder NIBE-Quelle bestätigt die angegebene Bedeutung/Zuordnung; `probable` = plausible relevante Auswahl, aber nicht vollständig an Modell/Firmware bestätigt; `unknown` = Bedeutung, Codierung oder Schreibzugriff offen; `excluded` = laut Projektumfang nicht auswählen. Aktueller Stand: 6 confirmed, 30 probable, 549 unknown, 308 excluded. Register 1802 wurde wegen des ungeklärten BP8/BP2-Bezeichnerkonflikts auf `unknown` gesetzt. Der Status bezieht sich auf die jeweilige Registerauswahl, nicht auf Verfügbarkeit in jeder Firmware.
 
 - Register 20 wird als `(MODBUS_HOLDING_REGISTER, 20)` Kühlgradminuten ausgeschlossen. `(MODBUS_INPUT_REGISTER, 20)` bleibt Fortluft AZ30-BT21.
 - Register 550/551 bleiben Temperatursensoren in °C, keine Druckwerte in bar. Druckregister separat: 1801 (BP4, bar) und 1802 (CSV nennt BP8, bar; NIBE-Unterlage nennt ID 1802 BP2 – Namensabweichung offen).
@@ -75,9 +75,11 @@ Quelle: `modbus_addresses_all_20261230-06920625175027-1.csv`. Vollständige TSV-
 - Für 32-Bit-Werte bleibt Wortreihenfolge offen. NIBE Modbus 40 beschreibt eine Word-Swap-Einstellung; ihr Wert am konkreten System ist nicht bekannt.
 - Laufzeitkorrekturen vorhandener Template-Sensoren werden nicht als Register oder Logik der Integration geführt.
 
-## Abgrenzung
+## Phase 4: read-only Implementierung
 
-Dies ist die Bestandsaufnahme und Registermatrix (Phasen 1–2). Architektur und vollständige Integration werden gemäß Projekttext erst nach Abstimmung dieser Registerauswahl und Zuordnung begonnen. Es wurden keine Registerwerte an der Anlage geschrieben.
+Die ausgewählten relevanten Register sind in der Custom Integration als Sensoren umgesetzt. Offene Werte, Codes und Datenquellen bleiben read-only und werden numerisch mit Rohworten sowie Prüfstatus als Entity-Attribute ausgegeben. Die Integration greift über Home Assistants native `modbus`-Integration auf Modbus TCP zu. Es werden keine Register beim Setup oder beim Polling geschrieben. Register 56 ist als einziger optionaler Schreibpfad standardmäßig deaktiviert und auf die NIBE-dokumentierten Codes 0–2 beschränkt.
+
+Die Praxisprüfung am angeschlossenen VVM S320/F2050-6/ERS10-400 steht noch aus. Besonders zu vergleichen sind 32-Bit-Wortreihenfolge, Register 1491, der Bezeichnerkonflikt 1802 sowie Rohwerte und Skalierung der COP-Quellen. Bis dahin werden daraus weder unbekannte Enum-Bedeutungen noch ein Gesamtmodus oder COP berechnet.
 
 ## Ergebnisse der Internetrecherche
 
@@ -87,5 +89,4 @@ Dies ist die Bestandsaufnahme und Registermatrix (Phasen 1–2). Architektur und
 - NIBE ModbusManager für SMO40 nennt die ERS1 Abluftstufen und Zuluftstufen als Prozentwerte mit R/W. Da es eine andere Produkt-/Registerdarstellung ist, ist das Beleg für die Bedeutung der Stufen, aber keine Freigabe für Schreiben an der S320 ohne Modell-/Firmwareabgleich. Quelle: [NIBE Modbus 40 SMO 40](https://headless.nibe.eu/download/18.9a97aba184a9b5f272c79/1669796426064/Modbus%2040%20NIBE%20SMO%2040.pdf).
 - NIBE S-Series Registerliste V1.1 bezeichnet 2305 als aktuelle Gesamtleistungsaufnahme und 2307 als Komponentenwert. Die bereitgestellte CSV nennt 2408 als Komponentenwert, und deine Entity-ID `..._32409` passt zu 2408 plus Offset 30001. Deshalb bleibt 2408 in der Matrix mit einem Versionshinweis. Quelle: [NIBE Modbus register S-serien V1.1](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf).
 - Die CSV und die öffentliche Doku belegen keinen vollständigen Enum für Register 104 (`Ventilationsmodus`) und 694 (`Brauchwasserkomfort`); diese bleiben offen. Die NIBE S-Series-Unterlage nennt ID 1801 als BP4-Druck in bar und ID 1802 als BP2-Niederdruckschalter in bar. Die bereitgestellte CSV nennt ID 1802 dagegen BP8; dieser Bezeichnerkonflikt bleibt sichtbar.
-
 

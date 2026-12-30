@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit NIBE verbinden",
+        "description": "Modbus-TCP-Adresse des NIBE-Reglers eingeben.",
+        "data": {
+          "host": "Host",
+          "port": "TCP-Port",
+          "unit_id": "Modbus-Unit-ID"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Input Register 1 konnte nicht gelesen werden. Adresse, Port, Unit-ID und Modbus-Zugriff prüfen."
+    },
+    "abort": {
+      "already_configured": "Dieser NIBE-Endpunkt ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "NIBE-Optionen",
+        "data": {
+          "show_diagnostics": "Diagnose-Register anzeigen",
+          "enable_verified_controls": "Register-56-Auswahl aktivieren (Codes 0–2 schreiben)",
+          "word_order": "32-Bit-Wortreihenfolge"
+        }
+      }
+    }
+  }
+}

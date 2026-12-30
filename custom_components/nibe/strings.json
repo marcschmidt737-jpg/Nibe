@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to NIBE",
+        "description": "Enter the Modbus TCP address for the NIBE controller.",
+        "data": {
+          "host": "Host",
+          "port": "TCP port",
+          "unit_id": "Modbus unit ID"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not read NIBE input register 1. Check the address, port, unit ID, and Modbus access."
+    },
+    "abort": {
+      "already_configured": "This NIBE endpoint is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "NIBE options",
+        "data": {
+          "show_diagnostics": "Show diagnostic register sensors",
+          "enable_verified_controls": "Enable register 56 selector (writes codes 0–2)",
+          "word_order": "32-bit word order"
+        }
+      }
+    }
+  }
+}
