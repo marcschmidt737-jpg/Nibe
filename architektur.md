@@ -106,7 +106,7 @@ Eine Entity-Plattform veröffentlicht die ausgewählten relevanten Register auch
 
 ## 8. Verzeichnis- und Releaseplanung
 
-Phase 4 implementiert Config Flow, gemeinsame native Modbus-Unit, Registerdecoder, Coordinator sowie read-only Sensoren für offene Datenquellen. Die Live-Prüfung bestätigt die Zuordnung VVM S320/F2050-6/ERS10-400 und die 32-Bit-Wortreihenfolge `little` für Register 11 und 1489. Aktuelle Leistungsaufnahme (2305), stündliche thermische Energie (2283/2285) und eine Summe daraus sind sichtbar. Weitere Verifikationen betreffen die Energieeinheit/Quelle, Register 1491 und die ungültigen BT17-/1802-Werte. Register 56 bleibt optional und standardmäßig deaktiviert.
+Phase 4 implementiert Config Flow, gemeinsame native Modbus-Unit, Registerdecoder, Coordinator sowie read-only Sensoren für offene Datenquellen. Die Live-Prüfung bestätigt die Zuordnung VVM S320/F2050-6/ERS10-400 und die 32-Bit-Wortreihenfolge `little` für Register 11 und 1489. Energiesensoren 2283/2285 und angeforderte Frequenzen 301/302 sind dem F2050-Gerät zugeordnet. 2283/2285 werden auf Wunsch als „heute“ benannt; NIBE-Unterlagen nennen für diese Register eine Stundenperiode, die noch mit dem Regler abgeglichen werden muss. Register 56 bleibt optional und standardmäßig deaktiviert.
 
 ## 9. Offene Punkte für die Praxisprüfung
 

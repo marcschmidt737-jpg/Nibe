@@ -78,10 +78,10 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
 
 
 class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
-    """Add heating and domestic-hot-water energy produced in the current hour."""
+    """Add heating and domestic-hot-water energy from the NIBE energy log."""
 
     _attr_has_entity_name = True
-    _attr_name = "Erzeugte thermische Energie letzte Stunde"
+    _attr_name = "Erzeugte thermische Energie heute"
     _attr_native_unit_of_measurement = "kWh"
     _attr_entity_registry_visible_default = True
 
@@ -89,10 +89,10 @@ class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], Sensor
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.entry.entry_id}_thermal_energy_last_hour_total"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{DeviceKey.VVM.value}")},
+            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{DeviceKey.F2050.value}")},
             manufacturer="NIBE",
-            model=DEVICE_MODELS[DeviceKey.VVM],
-            name=DEVICE_NAMES[DeviceKey.VVM],
+            model=DEVICE_MODELS[DeviceKey.F2050],
+            name=DEVICE_NAMES[DeviceKey.F2050],
         )
 
     @property
@@ -136,5 +136,6 @@ class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], Sensor
         return {
             "source_registers": [2283, 2285],
             "calculation": "heating energy + domestic hot water energy",
-            "time_window": "NIBE energy log: last/current hour",
+            "display_period": "today (requested)",
+            "source_period_note": "NIBE documentation describes source registers 2283 and 2285 as last/current-hour energy; verify period against the controller.",
         }
