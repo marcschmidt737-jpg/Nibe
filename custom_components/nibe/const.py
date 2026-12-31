@@ -21,7 +21,13 @@ DEFAULT_OPTIONS = {
     CONF_ENABLE_VERIFIED_CONTROLS: False,
 }
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SELECT]
+PLATFORMS = [
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.SELECT,
+    Platform.SWITCH,
+    Platform.NUMBER,
+]
 
 
 class RegisterType(StrEnum):

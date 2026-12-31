@@ -24,7 +24,7 @@
         "title": "NIBE options",
         "data": {
           "show_diagnostics": "Show diagnostic register sensors",
-          "enable_verified_controls": "Enable register 56 selector (writes codes 0–2)",
+          "enable_verified_controls": "Enable opt-in NIBE controls (writes to selected registers)",
           "word_order": "32-bit word order"
         }
       }

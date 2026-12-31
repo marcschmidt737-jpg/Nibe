@@ -1,6 +1,6 @@
 # Changelog
 
-Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher Reihenfolge zusammen. Der erste Eintrag `v0.0.1a` dokumentiert rückblickend den Start der Alpha-Arbeit. Die erste im Integrationsmanifest verwendete Version war `0.1.0`; die aktuelle Manifestversion bleibt `0.3.0`.
+Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher Reihenfolge zusammen. Der erste Eintrag `v0.0.1a` dokumentiert rückblickend den Start der Alpha-Arbeit. Die erste im Integrationsmanifest verwendete Version war `0.1.0`.
 
 ## v0.0.1a — Projektstart und Registerprüfung
 
@@ -39,7 +39,21 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 - Angeforderte Verdichterfrequenz 302 wurde dem F2050 zugeordnet. Typ und Faktor aus der CSV bleiben vorerst unverändert, weil dazu noch kein passender NIBE-Beleg gefunden wurde.
 - README und Registerübersicht nennen F2050, VVM S320 und ERS10-400 als Kompatibilitätsziele.
 
+## v0.4.0 — Stundenwerte, neue Register und vorläufiger COP
+
+- Die Namen der erzeugten Energie für Heizung, Warmwasser und thermische Summe wurden von „heute“ auf **„letzte Stunde“** zurückgestellt. Es sind Stundenwerte; unveränderte Messwerte zwischen Log-Updates sind möglich.
+- Die Register 511/512 der Matrix (Modbus 1069/1070) wurden als PV-Schalter für Heizung und Warmwasser ergänzt. Der optionale Schreibzugriff ist auf 0/1 begrenzt.
+- Register 421 der Matrix (Modbus 697) wurde als „Mehr Brauchwasser“-Schalter ergänzt; Register 413 (Modbus 225) als Minuten-Eingabe mit dem angeforderten Bereich 30–120.
+- Register 433/434 der Matrix (Modbus 783/799) erscheinen als read-only Rohwert-Sensoren für die UWP-Betriebsmodi. Das Generic Thermostat bleibt zurückgestellt, bis Temperaturquelle und Heiz-Ausgang festgelegt sind.
+- Register 352 der Matrix (Modbus 119) erscheint als Filterwechsel-Erinnerungsintervall mit dem Matrixbereich 1–24. Der VVM-S320-Guide bestätigt die Filter-Erinnerung in Menü 1.2.6; ein eigenes Modbus-Alarmsignal für Filterwechsel wurde nicht belegt.
+- F2050-Frequenzen 1803 (aktuell) und 1854 (angefordert) bleiben aktiv; die zuvor ergänzten Register 301/302 (Matrixzeilen 72/73) wurden entfernt.
+- Register 364 wurde als S135-Eintrittsluft BT77 eingeordnet. NIBE führt BT77 als Eintrittsluftsensor; der Verdampferfühler ist BT16/1622.
+- Register 551 (BP9-Taupunkt), 1481 (Sauggas), 1802 (Niederdruck) und 1902 (Niederdruckfühler-Rohwert) wurden wegen doppelter, ungültiger oder nicht nutzbarer Werte aus der aktiven Integration entfernt.
+- Fan-RPM 557 bleibt enthalten. Rohwertkandidaten 556, 1968 und 1974 wurden zur Prüfung des dauerhaft angezeigten 0-rpm-Werts ergänzt.
+- Leistungssensoren wurden zu **„Thermische Leistung aktuell“** (1806) und **„Elektrische Leistung aktuell“** (2305) umbenannt. **„COP aktuell (vorläufig)“** berechnet 1806 / 2305 und weist die offene Systemgrenze bzw. Skalierung als Hinweis aus.
+- Eine letzte erfolgreiche Coordinator-Aktualisierung und fehlgeschlagene Registerblöcke sind nun an Registersensoren als Attribute sichtbar.
+- README warnt sichtbar vor der Installation im frühen Entwicklungsstadium. Manifestversion auf `0.4.0` angehoben.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.
-

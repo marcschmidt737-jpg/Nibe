@@ -31,6 +31,7 @@ DEVICE_CLASSES = {
     "pressure": SensorDeviceClass.PRESSURE,
     "frequency": SensorDeviceClass.FREQUENCY,
     "power": SensorDeviceClass.POWER,
+    "rotational_speed": SensorDeviceClass.ROTATIONAL_SPEED,
 }
 STATE_CLASSES = {
     "measurement": SensorStateClass.MEASUREMENT,
@@ -52,6 +53,7 @@ async def async_setup_entry(
         if (show_diagnostics or not spec.diagnostic)
     ]
     entities.append(NibeThermalEnergyLastHourSensor(coordinator))
+    entities.append(NibeCurrentCopSensor(coordinator))
     async_add_entities(entities)
 
 
@@ -81,7 +83,7 @@ class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], Sensor
     """Add heating and domestic-hot-water energy from the NIBE energy log."""
 
     _attr_has_entity_name = True
-    _attr_name = "Erzeugte thermische Energie heute"
+    _attr_name = "Erzeugte thermische Energie letzte Stunde"
     _attr_native_unit_of_measurement = "kWh"
     _attr_entity_registry_visible_default = True
 
@@ -136,6 +138,94 @@ class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], Sensor
         return {
             "source_registers": [2283, 2285],
             "calculation": "heating energy + domestic hot water energy",
-            "display_period": "today (requested)",
-            "source_period_note": "NIBE documentation describes source registers 2283 and 2285 as last/current-hour energy; verify period against the controller.",
+            "display_period": "last hour",
+            "source_period_note": "NIBE documents source registers 2283 and 2285 as last/current-hour energy. The values can remain unchanged until the next energy-log update.",
+            "last_successful_coordinator_update": (
+                self.coordinator.data.updated_at.isoformat()
+                if self.coordinator.data is not None
+                else None
+            ),
+            "failed_register_blocks": (
+                list(self.coordinator.data.failed_blocks)
+                if self.coordinator.data is not None
+                else []
+            ),
+        }
+
+
+class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
+    """Calculate an indicative COP from current thermal and electrical power."""
+
+    _attr_has_entity_name = True
+    _attr_name = "COP aktuell (vorläufig)"
+    _attr_native_unit_of_measurement = None
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_registry_visible_default = True
+
+    def __init__(self, coordinator: NibeCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.entry.entry_id}_current_cop"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{DeviceKey.F2050.value}")},
+            manufacturer="NIBE",
+            model=DEVICE_MODELS[DeviceKey.F2050],
+            name=DEVICE_NAMES[DeviceKey.F2050],
+        )
+
+    @property
+    def _power_readings(
+        self,
+    ) -> tuple[RegisterReading | None, RegisterReading | None] | None:
+        """Return thermal and electrical power readings in kW."""
+        if self.coordinator.data is None:
+            return None
+        readings = self.coordinator.data.readings
+        return (
+            readings.get("compressor_power_eb101"),
+            readings.get("energy_power_total_now"),
+        )
+
+    @property
+    def available(self) -> bool:
+        """Require both source registers and a positive electrical input."""
+        readings = self._power_readings
+        if readings is None or any(
+            reading is None or reading.error is not None or reading.value is None
+            for reading in readings
+        ):
+            return False
+        electrical = readings[1]
+        return super().available and electrical is not None and float(electrical.value) > 0
+
+    @property
+    def native_value(self) -> float | None:
+        """Calculate thermal output divided by electrical input."""
+        readings = self._power_readings
+        if readings is None or any(
+            reading is None or reading.error is not None or reading.value is None
+            for reading in readings
+        ):
+            return None
+        thermal, electrical = readings
+        if thermal is None or electrical is None or float(electrical.value) <= 0:
+            return None
+        return round(float(thermal.value) / float(electrical.value), 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """Expose the calculation and its unresolved source boundaries."""
+        return {
+            "calculation": "Thermische Leistung aktuell / Elektrische Leistung aktuell",
+            "source_registers": {"thermal_power": 1806, "electrical_power": 2305},
+            "status": "provisional; source semantics and live scales are not yet verified",
+            "last_successful_coordinator_update": (
+                self.coordinator.data.updated_at.isoformat()
+                if self.coordinator.data is not None
+                else None
+            ),
+            "failed_register_blocks": (
+                list(self.coordinator.data.failed_blocks)
+                if self.coordinator.data is not None
+                else []
+            ),
         }

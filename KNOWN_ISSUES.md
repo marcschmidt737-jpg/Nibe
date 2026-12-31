@@ -4,18 +4,18 @@ Diese Liste ist als Arbeitsblatt für die Praxisprüfung gedacht. Die Priorität
 
 ## P1 — Messwerte und Einheiten
 
-### KI-01 — Energiesensoren heißen „heute“, Quellregister sind als Stundenwerte beschrieben
+### KI-01 — Stundenwerte bleiben zeitweise unverändert; Pollingstatus prüfen
 
-**Betroffen:** Register 2283 (Heizung), 2285 (Warmwasser) und der Summensensor „Erzeugte thermische Energie heute“.
+**Betroffen:** Register 2283 (Heizung), 2285 (Warmwasser) und der Summensensor „Erzeugte thermische Energie letzte Stunde“.
 
-**Bekannt:** Die Integration zeigt die gewünschte Bezeichnung „heute“. Die NIBE-Unterlagen beschreiben 2283 und 2285 als erzeugte Energie der letzten bzw. aktuellen Stunde. Eine Umrechnung oder Tagesaufsummierung wurde nicht implementiert.
+**Bekannt:** Seit v0.4.0 heißen die Werte wieder „letzte Stunde“. NIBE beschreibt 2283/2285 als Stundenwerte, daher kann der Messwert zwischen Log-Updates stehen bleiben. Der Coordinator fragt alle 30 Sekunden ab und stellt jetzt das Attribut last_successful_coordinator_update bereit.
 
 **Prüfschritte:**
 
 - Am Regler die genaue Bezeichnung und Einheit der Heizungs- und Warmwasser-Energieanzeigen notieren.
-- 2283 und 2285 sowie die HA-Summe zu mindestens drei Zeitpunkten erfassen: vor und nach einer Stunde sowie an einem Tageswechsel.
-- Prüfen, ob Werte stündlich, fortlaufend oder täglich zurückgesetzt werden.
-- Falls es Stundenwerte sind, die Sensoren wieder „letzte Stunde“ nennen oder eine echte Tagesaufsummierung mit dokumentierter Reset-Zeit spezifizieren.
+- Wenn der Wert 21 Minuten gleich bleibt, zuerst last_successful_coordinator_update und failed_register_blocks ansehen.
+- Wenn die Updatezeit fortschreitet, aber nur 2283/2285 gleich bleiben, die nächste Stunden-/Loggrenze abwarten und dann mit Reglerwerten vergleichen.
+- Wenn auch die Updatezeit stehen bleibt, Core-Log, Modbus-Verbindung und fehlerhafte Registerblöcke erfassen.
 
 ### KI-02 — 2842,0 kWh ist noch keiner Registerquelle zugeordnet
 
@@ -32,7 +32,7 @@ Diese Liste ist als Arbeitsblatt für die Praxisprüfung gedacht. Die Priorität
 
 ### KI-03 — Register 2305 zeigt einen unplausiblen Leistungswert
 
-**Betroffen:** Register 2305, aktuell als „Aktuelle elektrische Leistungsaufnahme“ in kW dargestellt.
+**Betroffen:** Register 2305, derzeit „Elektrische Leistung aktuell“ in kW.
 
 **Bekannt:** Beim Live-Test wurde `22.282,24 kW` gemeldet. Dieser Wert ist für die Anlage unplausibel. Das ist nicht automatisch dieselbe Messgröße wie die separat genannte Anzeige `2842,0 kWh`.
 
@@ -43,46 +43,11 @@ Diese Liste ist als Arbeitsblatt für die Praxisprüfung gedacht. Die Priorität
 - Modell und Firmwarestand des VVM S320/F2050 festhalten.
 - Einheit, Faktor oder Registerzuordnung erst nach bestätigtem Abgleich ändern.
 
-### KI-04 — Register 1481 liefert einen ungültigen Sauggaswert
+### KI-04 bis KI-06 — Frühere Entities in v0.4.0 entfernt
 
-**Betroffen:** Sauggastemperatur BT17, Register 1481.
-
-**Bekannt:** Der Live-Rohwert `-32760` (`0x8008`) ergibt mit `s16` und Faktor 10 `-3276,0 °C`. Die Integration markiert den Wert deshalb als nicht verfügbar. Für dieses Muster ist in den gefundenen NIBE-Unterlagen keine belastbare Bitmaske dokumentiert.
-
-**Prüfschritte:**
-
-- Rohwörter und Status notieren, wenn die Anlage sicher in unterschiedlichen Betriebszuständen läuft.
-- Mit Regleranzeige und weiteren BT17-/Sauggasquellen vergleichen.
-- Prüfen, ob der Rohwert dauerhaft ein Fehler-/Nichtverfügbar-Marker oder ein korrekt interpretierter Messwert ist.
-- Keine Bitmaske oder Ersatztemperatur eintragen, bevor NIBE-Dokumentation oder wiederholte Praxisdaten das belegen.
-
-### KI-05 — Register 1802 liefert den s16-Minimalwert und hat einen Namenskonflikt
-
-**Betroffen:** Niederdruckwert, Register 1802.
-
-**Bekannt:** Der Live-Rohwert `-32768` ergibt bei Faktor 10 `-3276,8 bar` und wird als nicht verfügbar behandelt. Die CSV nennt BP8; eine NIBE-Unterlage bezeichnet Adresse 1802 als BP2-Niederdruckschalter.
-
-**Prüfschritte:**
-
-- Rohwörter und Zustand bei Anlagenbetrieb notieren.
-- Reglerbezeichnung und verfügbaren physischen Sensor-/Schaltplan abgleichen.
-- Bestätigen, ob Register 1802 ein analoger Druckmesswert, ein Statuswert oder ein Fehlerwert ist.
-- CSV-Bezeichnung erst nach bestätigter Geräte-/Firmwarezuordnung ändern.
+Diese Einträge sind geschlossen und stehen nicht mehr auf der aktiven Prüfliste. Register 1481 (Sauggas) und 1802 (Niederdruck) lieferten nicht nutzbare Live-Werte. Die Register 301/302 (Matrixzeilen 72/73) wurden auf Wunsch entfernt; für aktuelle bzw. angeforderte Frequenz bleiben 1803 und 1854 aktiv. Die Gründe bleiben in der Registermatrix dokumentiert.
 
 ## P2 — Datentypen, Skalierung und Bedeutung
-
-### KI-06 — Frequenzregister 301 und 302 live abgleichen
-
-**Betroffen:** Angeforderte Verdichterfrequenz Wärmepumpe (301) und Haupteinheit (302), beide dem F2050-Gerät zugeordnet.
-
-**Bekannt:** Für 301 dokumentiert NIBE `u8`, Hz und Faktor 10; der Code verwendet diesen Faktor. Für 302 ist derzeit `u8` mit Faktor 1 aus der CSV übernommen; ein passender NIBE-Beleg fehlt.
-
-**Prüfschritte:**
-
-- Anforderung und angezeigte Frequenz am Regler bei Verdichter aus und während Verdichterbetrieb erfassen.
-- Register 301 und 302 einschließlich rohem Wort, HA-Wert und Einheit gleichzeitig protokollieren.
-- Prüfen, ob 302 Rohwert oder Hz-Wert ausgibt und ob ein Faktor erforderlich ist.
-- NIBE-Modell-/Firmwarestand sowie die Einheit auf der Reglerseite notieren.
 
 ### KI-07 — Register 1491 hat widersprüchliche Datentyp-/Faktorangaben
 
@@ -115,9 +80,9 @@ Diese Liste ist als Arbeitsblatt für die Praxisprüfung gedacht. Die Priorität
 
 ### KI-10 — Register 1806 ist keiner sicheren Leistungsgrenze zugeordnet
 
-**Betroffen:** `Leistung (EB101-EP14)`, Register 1806.
+**Betroffen:** `Thermische Leistung aktuell`, Register 1806.
 
-**Bekannt:** Die elektrische bzw. thermische Systemgrenze ist nicht eindeutig belegt. Der Wert wird deshalb nicht für COP- oder Energieberechnungen verwendet.
+**Bekannt:** Die thermische Systemgrenze ist nicht eindeutig belegt. Der Wert geht auf Nutzerwunsch in den als vorläufig markierten COP-Sensor ein; der COP ist bis zur Verifikation keine belastbare Effizienzkennzahl.
 
 **Prüfschritte:** Rohwert und Einheit mit passender NIBE-Dokumentation sowie gleichzeitigem Betrieb abgleichen; dokumentieren, welche Komponenten in der Leistung enthalten sind.
 
@@ -139,13 +104,13 @@ Diese Liste ist als Arbeitsblatt für die Praxisprüfung gedacht. Die Priorität
 
 **Prüfschritte:** Rohwerte für klar erkennbare Reglerzustände sammeln (z. B. Warmwasserbereitung aktiv/inaktiv, Verdichter aus/ein, Abtauung). Pro Zustand Reglertext, Rohwert, Registertyp, Adresse und Firmware protokollieren. Bis zur Bestätigung keine Enum-Texte oder Binärsensorlogik ergänzen.
 
-### KI-13 — COP ist noch nicht freigegeben
+### KI-13 — COP ist vorläufig und nicht für Regelung freigegeben
 
-**Betroffen:** Berechnungen aus Energie- und Leistungsregistern.
+**Betroffen:** COP aktuell (vorläufig), berechnet als Register 1806 geteilt durch 2305.
 
-**Bekannt:** Systemgrenze von 1806, Periode von 2283/2285, Verbrauchsregister und Zuordnung 2408 sind offen. Ein plausibler Einzelwert wäre kein Beweis, dass Zähler und Nenner dieselbe Periode und Systemgrenze verwenden.
+**Bekannt:** Die Berechnung ist implementiert. Die Systemgrenze von 1806 und der zuvor unplausible elektrische Leistungswert 2305 sind nicht bestätigt. Der Sensor ist ein vorläufiger Rechenwert, keine geprüfte Effizienzkennzahl.
 
-**Prüfschritte:** Erzeugte und verbrauchte Energie sowie Zusatzheizung mit identischen Zeitfenstern und passenden Komponenten abgleichen. Erst nach dokumentierter Bilanzgrenze eine COP-Formel aufnehmen.
+**Prüfschritte:** Zuerst 2305 und 1806 separat gegen Regleranzeige und Rohwörter verifizieren. Danach Systemgrenze und Zeitperiode beider Leistungen dokumentieren. Bis dahin den COP nicht zur Steuerung oder Leistungsbewertung verwenden.
 
 ## P3 — Betrieb und Installation
 
@@ -153,7 +118,7 @@ Diese Liste ist als Arbeitsblatt für die Praxisprüfung gedacht. Die Priorität
 
 **Betroffen:** Home Assistant Core 2026.12.4 und native Modbus-Integration.
 
-**Prüfschritte:** Installation/Update, Neustart, Verbindungsabbruch und Wiederkehr, mehrere Pollzyklen sowie einen nicht erreichbaren Registerblock beobachten. Notieren, ob nur der betroffene Block oder alle Sensoren nicht verfügbar werden. Die Integration gibt 2026.9.0 als Mindestversion an; geprüft wurde bisher die Zielanlage mit Core 2026.12.4.
+**Prüfschritte:** Installation/Update, Neustart, Verbindungsabbruch und Wiederkehr, mehrere Pollzyklen sowie einen nicht erreichbaren Registerblock beobachten. Die Entity-Attribute last_successful_coordinator_update und failed_register_blocks zum Log abgleichen. Notieren, ob nur der betroffene Block oder alle Sensoren nicht verfügbar werden. Die Integration gibt 2026.9.0 als Mindestversion an; die Zielanlage läuft mit Core 2026.12.4.
 
 ### KI-15 — Branding nach Update in beiden Ansichten prüfen
 
@@ -161,13 +126,78 @@ Diese Liste ist als Arbeitsblatt für die Praxisprüfung gedacht. Die Priorität
 
 **Prüfschritte:** Integration auf die Version mit `brand/icon.png` aktualisieren und die beiden Ansichten nach HA-/Frontend-Neuladen prüfen. Falls das Symbol weiter fehlt, installierten Integrationspfad und Cache-/Neuladeverhalten notieren.
 
-### KI-16 — Schreibpfad Register 56 bleibt außerhalb der Praxisprüfung
+### KI-16 — Schreibpfad standardmäßig deaktiviert und noch nicht live geprüft
 
-**Betroffen:** Optionaler Warmwasserkomfort-Select, Register 56.
+**Betroffen:** Opt-in-Steuerungen 56, 119, 225, 697, 1069 und 1070.
 
-**Bekannt:** Werte 0 bis 2 sind dokumentiert, aber der Schreibpfad ist standardmäßig deaktiviert. Die übrigen offenen Punkte sind für diese Prüfrunde read-only.
+**Bekannt:** Register 56 hat in den geprüften NIBE-Unterlagen bestätigte Werte 0–2. Die weiteren Steuerungen wurden auf Nutzerwunsch mit engen Grenzen ergänzt, aber noch nicht am konkreten Geräte- und Firmwarestand live geprüft. Der Opt-in-Schalter bleibt standardmäßig aus; Schreibvorgänge werden zurückgelesen.
 
-**Prüfschritte:** Für die aktuelle Praxisrunde nicht aktivieren und keine Schreibtests durchführen. Nur wenn später ausdrücklich gewünscht, den sicheren Testablauf und die konkrete Reglerwirkung separat festlegen.
+**Prüfschritte:** Zuerst Regleranzeigen und Rohwerte ohne Schreiben dokumentieren. Danach bei ausdrücklicher eigener Entscheidung die Opt-in-Option aktivieren und jeweils nur einen Wert ändern. Reglerwirkung und Modbus-Readback protokollieren.
+
+## P2 — Neue Register und deren Bedeutung
+
+### KI-17 — Register 697 kann mehr als an/aus bedeuten
+
+**Betroffen:** Mehr-Brauchwasser-Schalter 697 und Dauer 225.
+
+**Bekannt:** Die Integration nutzt auf Nutzerwunsch für 697 0=aus/1=an und für 225 30–120 Minuten. Das NIBE VVM-S320-Handbuch beschreibt „Mehr Brauchwasser“ als Aus, Einmalerhöhung und auswählbare Zeiträume. Die Werte 0/1 und die Dauer in Minuten müssen deshalb mit dem konkreten Modbus-Readback verglichen werden. Schreiben ist Opt-in und range-limitiert.
+
+**Prüfschritte:** Aktuelle Registerwerte vor Änderung notieren, auf Reglerseite Mehr-Brauchwasser kontrollieren und nur nach Sicherung der Ausgangswerte einen einzelnen Opt-in-Test durchführen. Prüfen, ob der Reglerwert nach dem Schreiben erhalten bleibt oder auf einen anderen Zeitcode normalisiert wird.
+
+### KI-18 — PV-Register 1069/1070 live gegen die Regleroptionen prüfen
+
+**Betroffen:** PV-Einfluss Heizung und Warmwasser.
+
+**Bekannt:** CSV-Bereich und Nutzerangabe sind 0/1. Die Register sind Holding-Register; der Schreibzugriff ist nur explizit aktiviert und nicht Teil des Standardbetriebs.
+
+**Prüfschritte:** Status am Regler und Rohwert für beide Register erfassen. Danach jeweils nur einen Kanal einzeln schalten und Readback sowie sichtbare Anlagenwirkung prüfen.
+
+### KI-19 — UWP-Modi 783/799 sind rohe Holding-Werte
+
+**Betroffen:** UWP Heizung 783 und UWP Warmwasser 799.
+
+**Bekannt:** Beide erscheinen als read-only numerische Sensoren, nicht als Pumpen-Schalter. NIBE führt für 783 bei SMO S40 0=Auto/1=Manuell; das ist keine Bestätigung für den VVM S320. Für 799 wurde kein passender Enum gefunden.
+
+**Prüfschritte:** Regleranzeige, Rohwert und jeweilige Pumpenbetriebszustände erfassen. Bis zur passenden VVM-Dokumentation 0/1 als Rohcode anzeigen und nicht als tatsächliche Pumpen-Ein/Aus-Zustände interpretieren.
+
+### KI-20 — Filterintervall 119 und Filteralarm
+
+**Betroffen:** Filterwechsel-Erinnerungsintervall (Modbus 119), Matrixzeile 352.
+
+**Bekannt:** Das VVM-S320-Handbuch bestätigt eine Filter-Erinnerung in Menü 1.2.6, nennt in der gefundenen Passage aber keinen Modbus-Alarmcode. Die CSV führt für 119 den Bereich 1–24 und Standard 3 ohne Einheit; „Monate“ ist die wahrscheinliche, aber live noch zu bestätigende Einheit.
+
+**Prüfschritte:** Reglerwert in Menü 1.2.6 mit 119 vergleichen, Einheit und Erinnerungszeitraum dokumentieren. Prüfen, ob ein Filterhinweis in der Alarm-/Meldungsliste erscheint; kein eigenes Filter-Binärsignal aus 119 ableiten.
+
+### KI-21 — F2050-Ventilator bleibt auf 0 rpm
+
+**Betroffen:** Register 557, dazu rohe Kandidaten 556, 1968 und 1974.
+
+**Bekannt:** 557 bleibt als nomineller U/min-Wert aktiv. Die Matrix listet 1968/1974 als weitere Ventilatordrehzahlwerte, aber ohne Einheit und Faktor; 556 ist ein Status-Rohwert.
+
+**Prüfschritte:** Alle vier Werte mit Kompressor aus/ein und tatsächlichem Ventilatorlauf erfassen. Rohwörter und aktuelle Drehzahlanzeige am F2050 notieren. Erst einen Kandidaten als rpm umbenennen, wenn Einheit und Skalierung am Gerät bestätigt sind.
+
+### KI-22 — Register 364 gehört zu S135-Eintrittsluft, nicht zum F2050-Verdampfer
+
+**Betroffen:** Matrixzeile 94, Modbus 364 (S135-BT77).
+
+**Bekannt:** NIBE beschreibt BT77 am S135 als Eintrittsluft. Der F2050-Verdampferfühler ist BT16/1622. Der angeschlossene ERS10-400 ist nicht automatisch ein S135.
+
+**Prüfschritte:** Im Anlagenmenü prüfen, ob tatsächlich ein S135 installiert ist. Register 364 nur dann als verfügbaren Sensor werten, wenn S135-BT77 vorhanden ist; sonst ist „nicht verfügbar“ erwartbar.
+
+### KI-23 — Generic Thermostat bleibt zurückgestellt
+
+**Betroffen:** VVM S320 Klima-/Heizungsentität.
+
+**Bekannt:** Der Nutzer hat für diese Runde „nur Status anzeigen“ gewählt. Home Assistant Generic Thermostat braucht einen Temperatur-Sensor und einen schaltbaren Heizausgang; diese konkreten Entity-IDs/Register wurden nicht festgelegt. Deshalb wurde keine Klimasteuerung implementiert.
+
+**Prüfschritte:** Vor einer späteren Umsetzung Zieltemperaturquelle und bestätigten Ein/Aus-Ausgang angeben. Home Assistant Generic Thermostat arbeitet mit Sensor plus Schalter und unterstützt HVAC-Modi heat/cool/off.
+
+## In v0.4.0 aus aktiven Entities entfernt
+
+- 301/302 (Matrixzeilen 72/73): ersetzt durch 1803 aktuell und 1854 angefordert.
+- 551 BP9: identische Anzeige zu BP8, auf Nutzerwunsch entfernt.
+- 1481 Sauggas: zuletzt ungültiger Rohwert, entfernt.
+- 1802 Niederdruck und 1902 Niederdruckfühler-Rohwert: nicht verfügbar bzw. dauerhaft 0, entfernt.
 
 ## Protokollvorlage für jeden Messpunkt
 
@@ -187,4 +217,3 @@ Für einen belastbaren Abgleich bitte pro Messpunkt möglichst diese Angaben fes
 | Ergebnis / nächste Änderung | |
 
 Werte aus einer anderen Anlage oder Firmware nicht ohne Kennzeichnung als Bestätigung übernehmen. Offene Quellen bleiben bis zum Abgleich read-only.
-

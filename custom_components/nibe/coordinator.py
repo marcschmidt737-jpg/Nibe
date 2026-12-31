@@ -31,7 +31,14 @@ from .registers import REGISTERS
 
 LOGGER = logging.getLogger(__name__)
 READ_PLAN = build_read_plan(REGISTERS)
-VERIFIED_WRITE_VALUES = {("holding", 56): frozenset({0, 1, 2})}
+CONTROL_WRITE_RANGES = {
+    56: (0, 2),
+    119: (1, 24),
+    225: (30, 120),
+    697: (0, 1),
+    1069: (0, 1),
+    1070: (0, 1),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,18 +143,31 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
 
     async def async_write_hot_water_mode(self, value: int) -> None:
         """Write only the verified 0–2 values for holding register 56."""
+        await self.async_write_control_register(56, value)
+
+    async def async_write_control_register(self, address: int, value: int) -> None:
+        """Write one explicitly enabled, range-limited holding register."""
         if not self.entry.options.get(CONF_ENABLE_VERIFIED_CONTROLS, False):
             raise HomeAssistantError("Verified NIBE controls are disabled in options")
-        allowed = VERIFIED_WRITE_VALUES[("holding", 56)]
-        if value not in allowed:
-            raise HomeAssistantError("Only verified hot-water values 0, 1, and 2 are allowed")
+        limits = CONTROL_WRITE_RANGES.get(address)
+        if limits is None:
+            raise HomeAssistantError(f"NIBE holding register {address} is not writable")
+        minimum, maximum = limits
+        if not minimum <= value <= maximum:
+            raise HomeAssistantError(
+                f"NIBE holding register {address} requires {minimum}–{maximum}"
+            )
 
-        LOGGER.info("Writing verified NIBE holding register 56 value %s", value)
+        LOGGER.info("Writing opt-in NIBE holding register %s value %s", address, value)
         try:
-            await self.unit.write_register(56, value)
-            readback = await self.unit.read_holding_registers(56, 1)
+            await self.unit.write_register(address, value)
+            readback = await self.unit.read_holding_registers(address, 1)
         except ModbusError as err:
-            raise HomeAssistantError("NIBE hot-water setting write/readback failed") from err
-        if len(readback) != 1 or (readback[0] & 0xFF) != value:
-            raise HomeAssistantError("NIBE hot-water setting readback did not match")
+            raise HomeAssistantError(
+                f"NIBE holding register {address} write/readback failed"
+            ) from err
+        if len(readback) != 1 or readback[0] != value:
+            raise HomeAssistantError(
+                f"NIBE holding register {address} readback did not match"
+            )
         await self.async_request_refresh()

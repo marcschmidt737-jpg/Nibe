@@ -59,4 +59,12 @@ class NibeEntity(CoordinatorEntity[NibeCoordinator]):
             "verification_status": self.spec.verification,
             "verification_note": self.spec.verification_note or None,
             "read_error": reading.error if reading else "No coordinator data",
+            "last_successful_coordinator_update": (
+                self.coordinator.data.updated_at.isoformat()
+                if self.coordinator.data is not None
+                else None
+            ),
+            "failed_register_blocks": list(self.coordinator.data.failed_blocks)
+            if self.coordinator.data is not None
+            else [],
         }

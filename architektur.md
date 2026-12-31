@@ -1,7 +1,7 @@
 # Architekturentwurf – NIBE Custom Integration
 
-**Phase:** 3 – Architektur  
-**Status:** Live-Test erfolgreich; register-specific corrections incorporated  
+**Phase:** 4 – Implementierung  
+**Status:** v0.4.0 implementiert; Hardware-Verifikation der offenen Punkte steht aus  
 **Zielversion Home Assistant Core:** 2026.12.4
 **Grundlage:** `registermatrix.csv` und `registeruebersicht.md` aus Phasen 1–2
 
@@ -14,27 +14,25 @@
 - Lese- und Schreibpfad bleiben getrennt. Ungeprüfte Register bleiben read-only oder werden nicht als Entität angeboten.
 - Keine Verdichterlaufzeit-Korrektur-Templates in der Integration. Es werden nur NIBE-Rohwerte ausgegeben.
 
-## 2. Geplante Paketstruktur
+## 2. Umgesetzte Paketstruktur
 
 ```text
 custom_components/nibe/
-├── __init__.py             # Config-Entry setup/unload, runtime data, Plattformen
+├── __init__.py             # Config-Entry setup/unload und native Modbus-Unit
 ├── manifest.json           # Domain, Version, Config Flow, Abhängigkeiten
-├── config_flow.py          # Setup, Verbindungstest, Options Flow
-├── const.py                # Domain, Defaults, Plattformen, IDs
-├── coordinator.py          # Gebündeltes periodisches Lesen
-├── modbus.py               # ModbusUnit-Adapter, Lesepläne, sichere Schreibroutine
-├── registers.py            # Zentrale geprüfte Registerdefinitionen
-├── decoding.py             # Vorzeichen, Skalierung, 32-Bit-Dekodierung
-├── models.py               # Typisierte Schlüssel und Snapshot-Daten
-├── derived.py              # Abgeleitete Zustände; COP erst nach Freigabe
+├── config_flow.py          # Verbindungstest und Options Flow
+├── const.py                # Defaults, Geräte und Plattformen
+├── coordinator.py          # Gebündeltes periodisches Lesen und Schreib-Readback
+├── modbus.py               # Registerblöcke und Dekodierung
+├── registers.py            # Ausgewählte Registerdefinitionen
 ├── entity.py               # Gemeinsame Entity- und Geräteinformationen
-├── sensor.py
+├── sensor.py               # Register-, Stundenenergie- und COP-Sensoren
 ├── binary_sensor.py
-├── number.py
+├── number.py               # Begrenzte Eingaben, Schreibzugriff nur Opt-in
 ├── select.py
-├── strings.json
-└── translations/en.json
+├── switch.py               # Begrenzte Schalter, Schreibzugriff nur Opt-in
+├── brand/                  # Quadrat-Icon und Integrationslogo
+└── translations/           # Deutsch und Englisch
 ```
 
 Die CSV bleibt das prüfbare Registerinventar. `registers.py` enthält die ausgewählten Daten- und Diagnosequellen sowie technisch nötige Zustandsquellen. Jede Definition referenziert den Matrixeintrag mit Registertyp, Adresse und Prüfstatus. Die Originalspalten werden in Code nicht umbenannt oder überschrieben.
@@ -65,15 +63,15 @@ Die Definition enthält mindestens: Originaltitel, Registertyp, Adresse, CSV-Roh
 4. Größere Lücken in getrennte Blöcke aufteilen, damit nicht versehentlich reservierte oder unlesbare Adressen mitgelesen werden.
 5. 32-Bit-Werte benötigen zwei 16-Bit-Register; dafür muss die Wortreihenfolge aus NIBE-/Anlagenkonfiguration bekannt sein.
 
-Jeder Snapshot bewahrt den Rohwert und den skalierten Wert. Der Rohwert bleibt für Diagnose und Statuscodierungen verfügbar. Vorzeichen- und Breitenumwandlung geschieht anhand des CSV-Datentyps; der Divisionsfaktor wird erst auf den dekodierten Zahlenwert angewendet. Für bestätigte 32-Bit-Werte ist `little` die Anlagenvoreinstellung (Live-Test: Register 1489=3880 und Gradminuten=-105,2). Typ `-` bleibt unbekannt und wird nicht automatisch interpretiert. Unmögliche Sensorwerte `-32760` bei 1481 und `-32768` bei 1802 werden als ungültig/unavailable ausgewiesen; für 1481 wird kein nicht dokumentierter Bitmaskenwert angenommen.
+Jeder Snapshot bewahrt den Rohwert und den skalierten Wert. Der Rohwert bleibt für Diagnose und Statuscodierungen verfügbar. Vorzeichen- und Breitenumwandlung geschieht anhand des CSV-Datentyps; der Divisionsfaktor wird erst auf den dekodierten Zahlenwert angewendet. Für bestätigte 32-Bit-Werte ist `little` die Anlagenvoreinstellung (Live-Test: Register 1489=3880 und Gradminuten=-105,2). Typ `-` bleibt unbekannt und wird nicht automatisch interpretiert. Die früher ungültigen Rohwerte bei 1481 und 1802 sind aus den aktiven Entities entfernt; die Matrix bewahrt die Prüfnotiz.
 
 ### Schreibpfad
 
-Schreiben ist standardmäßig deaktiviert. Alle Einträge mit offener Semantik oder ungeprüfter Quelle werden ausschließlich lesend als Sensoren veröffentlicht. Als einziger optionaler Schreibpfad ist Register 56 für die dokumentierten Werte 0–2 hinter einer Opt-in-Option vorgesehen; Werte 3/4 bleiben gesperrt. Die Operation prüft den Wert, schreibt über die gemeinsame ModbusUnit und liest unmittelbar zurück. Setup und Wiederverbindung schreiben nie.
+Schreiben ist standardmäßig deaktiviert. Eine Opt-in-Option schaltet die ausdrücklich angeforderten Holding-Register 56, 119, 225, 697, 1069 und 1070 frei. Jeder Wert wird gegen einen festen Bereich geprüft und direkt per Modbus zurückgelesen. Register 56 bleibt auf NIBE-dokumentierte Werte 0–2 beschränkt. Weitere Felder bleiben trotz ihrer Holding-Register-Adresse read-only, wenn Bedeutung oder Schreibbereich offen ist. Setup und Wiederverbindung schreiben nie.
 
 ## 5. Coordinator und Fehlerbehandlung
 
-Ein `DataUpdateCoordinator` pro Config Entry holt alle geplanten Daten einmal pro Zyklus und verteilt einen unveränderlichen Snapshot an die Plattformen. So fragt nicht jede Entität einzeln ab. Ein Startwert von **30 Sekunden** ist ein Architekturvorschlag für Live-Messwerte; der reale Intervall wird gegen Controllerlast und Aktualisierungsrate in Phase 5 geprüft. Energieprotokollwerte mit Stundenfenster werden im Coordinator mit ihren tatsächlichen Semantiken behandelt und nicht als Live-Leistung missverstanden.
+Ein `DataUpdateCoordinator` pro Config Entry holt alle geplanten Daten einmal alle **30 Sekunden** und verteilt einen unveränderlichen Snapshot an die Plattformen. So fragt nicht jede Entität einzeln ab. Energieprotokollwerte mit Stundenfenster bleiben Stundenwerte und werden nicht als Live-Leistung missverstanden. Registersensoren und abgeleitete Summen zeigen Zeitstempel des letzten erfolgreichen Updates sowie fehlgeschlagene Registerblöcke.
 
 Verbindungsabbruch und Modbus-Exception führen zu `UpdateFailed`; die betroffenen Entities werden durch Coordinator-Fehlerbehandlung unavailable. Eine Verbindung wird nicht per Entry-Reload repariert; der nächste Request nutzt das Wiederverbindungsverhalten der gemeinsamen Modbus-Unit. Teilweise fehlende Daten sollen nach Registerblock isoliert werden, damit ein einzelnes ungültiges Feld nicht zwangsläufig alle Geräte entwertet.
 
@@ -81,10 +79,10 @@ Verbindungsabbruch und Modbus-Exception führen zu `UpdateFailed`; die betroffen
 
 Für jede Entität wird `device_info` mit NIBE als Hersteller, passendem Modell und stabiler, entry-spezifischer Gerätekennung gesetzt. Entity-Unique-IDs basieren auf `(entry, register type, address, semantic suffix)`; unterschiedliche Registertypen derselben numerischen Adresse können daher keine Kollision verursachen.
 
-- **VVM S320:** Temperatursensoren, Gradminuten, Register-56-Auswahl ausschließlich 0–2, bestätigte Einstellkandidaten erst nach Schreibprüfung. Der zusammengefasste Modus kombiniert QN10 2196, Verdichterstatus 1484 und Abtauung 1805; keine Codierung von 1484 erfinden.
-- **F2050-6:** EB101/EP14-Temperaturen, 1801/1802-Druckwerte mit dokumentierter Namensabweichung bei 1802, Frequenz, Starts, Betriebsstunden und Ventilatorwerte. Enteisung 1805 wird als Rohzustandssensor plus Binary Sensor vorgesehen.
+- **VVM S320:** Temperatursensoren, Gradminuten, Register-56-Auswahl ausschließlich 0–2, PV-Schalter 1069/1070, Mehr-Brauchwasser 697 plus Minuten 225, Filterintervall 119 und read-only UWP-Rohwerte 783/799. Die neuen Controls sind standardmäßig deaktiviert und müssen gegen die Regleranzeige geprüft werden. Der Generic Thermostat bleibt nach Nutzerklärung zurückgestellt. Es wird kein zusammengefasster Modus aus ungeprüften Zuständen erzeugt.
+- **F2050-6:** EB101/EP14-Temperaturen, BP8-Taupunkt 550, Frequenz 1803/1854, Starts, Betriebsstunden und Ventilatorwerte. BP9-Taupunkt 551, Sauggas 1481 und Niederdruck 1802/1902 sind nach Live-Prüfung aus der aktiven Entity-Auswahl entfernt. Ventilator 557 bleibt sichtbar; 556, 1968 und 1974 sind rohe Diagnosekandidaten.
 - **ERS10-400:** Vier AZ30-Temperaturen, Ist-Drehzahlen 2251/2252 und Prozent-Sollwerte für Abluft/Zuluftstufen. Register 104 bleibt ohne Enum; keine UI-Select-Stufen daraus ableiten, bis Codierung belegt ist.
-- **COP:** sechs vorgesehene abgeleitete Sensoren bleiben in der Architektur als späterer Bereich notiert. Keine Berechnungsformel wird festgelegt, bis 1806, 2305/2408 und die Energiebilanzgrenzen überprüft sind.
+- **COP:** `COP aktuell (vorläufig)` dividiert 1806 durch 2305. Der Sensor zeigt keinen Wert, wenn eine Quelle fehlt oder elektrische Leistung nicht positiv ist. Die Systemgrenze von 1806 und der zuvor unplausible Wert von 2305 bleiben offen; der COP ist deshalb nicht zur Regelung oder Leistungsbewertung freigegeben.
 
 Eine Entity-Plattform veröffentlicht die ausgewählten relevanten Register auch dann als read-only Sensor, wenn die Verifikation noch offen ist. Der Status und Evidenzhinweis erscheinen in Entity-Attributen. `excluded`-Register bleiben ausgeschlossen. Unbekannte Enum-Werte werden als Zahlen angezeigt und nicht interpretiert.
 
@@ -99,14 +97,13 @@ Eine Entity-Plattform veröffentlicht die ausgewählten relevanten Register auch
 
 ### Options Flow
 
-- Aktivierte Funktionsgruppen auswählen (VVM, F2050, ERS, Diagnose).
-- Verifizierte Schreibentitäten separat aktivieren; Standard ist aus.
+- Diagnosesensoren und opt-in Schreibsteuerungen separat aktivieren; Schreibzugriff ist standardmäßig aus.
 - Kein frei konfigurierbares Pollingintervall im ersten Entwurf. Die Abfragefrequenz bleibt eine Entwicklerentscheidung, die anhand des Geräts validiert wird.
 - Aktualisierung der Optionen lädt Entity-Auswahl sauber neu, ohne Verbindungsobjekte zu duplizieren.
 
 ## 8. Verzeichnis- und Releaseplanung
 
-Phase 4 implementiert Config Flow, gemeinsame native Modbus-Unit, Registerdecoder, Coordinator sowie read-only Sensoren für offene Datenquellen. Die Live-Prüfung bestätigt die Zuordnung VVM S320/F2050-6/ERS10-400 und die 32-Bit-Wortreihenfolge `little` für Register 11 und 1489. Energiesensoren 2283/2285 und angeforderte Frequenzen 301/302 sind dem F2050-Gerät zugeordnet. 2283/2285 werden auf Wunsch als „heute“ benannt; NIBE-Unterlagen nennen für diese Register eine Stundenperiode, die noch mit dem Regler abgeglichen werden muss. Register 56 bleibt optional und standardmäßig deaktiviert.
+Version 0.4.0 umfasst Config Flow, die gemeinsam genutzte native Modbus-Unit, Registerdecoder, Coordinator und überwiegend read-only Sensoren. Sie stellt 2283/2285 und deren Summe wieder als Stundenwerte dar, ergänzt die angeforderten Sensoren und opt-in Holding-Register-Steuerungen und führt den vorläufigen COP ein. Das quadratische Logo und die F2050-Zuordnung bleiben bestehen. Die 32-Bit-Wortreihenfolge `little` ist für Register 11 und 1489 live bestätigt. Als nächste Phase folgt die Praxisprüfung der offenen Messwerte und Controls.
 
 ## 9. Offene Punkte für die Praxisprüfung
 
@@ -115,7 +112,7 @@ Die abarbeitbare Liste mit Prioritäten, konkreten Prüfschritten und Protokollv
 1. Verbindungsaufbau über Core 2026.12.4 und die native `modbus`-Integration.
 2. NIBE Modbus-40 Host, Port und Unit-ID werden im Config Flow zur Laufzeit abgefragt; keine Adressen oder Zugangsdaten ins Repository schreiben.
 3. Die `little`-Wortreihenfolge ist an 11 und 1489 bestätigt; noch mit 1491, 2305 und 2408 abgleichen.
-4. Register 1802 BP8/BP2-Bezeichnerkonflikt bleibt offen. Werte -32760 (1481) und -32768 (1802) als ungültige Rohwerte beobachten und Quelle/Status am Regler verifizieren.
+4. BP9 551, Sauggas 1481, Niederdruck 1802 und Rohwert 1902 wurden aus den aktiven Entities entfernt. Eine spätere Wiederaufnahme benötigt eine neue, plausible Live-Quelle und eine bestätigte Zuordnung.
 5. Den gemeldeten 2842,0-kWh-Wert seiner Controlleranzeige und seinem Register zuordnen. 2305 ist als aktuelle Leistungsaufnahme in kW separat geführt.
 6. Rohwerte von 104/694/1484 sowie ERS-Werte und übrige COP-Quellen weiter mit Anlagenanzeige und Datenquelle vergleichen. Offene Codes bleiben Zahlenwerte ohne erfundene Semantik.
 
@@ -129,5 +126,4 @@ Die abarbeitbare Liste mit Prioritäten, konkreten Prüfschritten und Protokollv
 
 ---
 
-**Entscheidung:** Der Live-Test bestätigt die Basisintegration und die genannten Messwerte. Fehlende beziehungsweise ungültige Quellen bleiben sichtbar und roh nachvollziehbar; vollständige Betriebszustands- und COP-Ableitungen warten auf weitere Quellenprüfung.
-
+**Entscheidung:** Die Integration bleibt im frühen Entwicklungsstadium. Unbestätigte Zustände werden als Rohwerte angezeigt und nur ausdrücklich angeforderte Steuerelemente können nach Opt-in schreiben. Der COP bleibt vorläufig; das Generic-Thermostat-Element ist bis zur Bestätigung eines Temperatursensors und eines schaltbaren Heizausgangs zurückgestellt.
