@@ -110,6 +110,8 @@ Phase 4 implementiert Config Flow, gemeinsame native Modbus-Unit, Registerdecode
 
 ## 9. Offene Punkte für die Praxisprüfung
 
+Die abarbeitbare Liste mit Prioritäten, konkreten Prüfschritten und Protokollvorlage steht in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md). Die nachfolgenden Punkte sind die kurze Architektur-Zusammenfassung und werden dort ausführlicher behandelt.
+
 1. Verbindungsaufbau über Core 2026.12.4 und die native `modbus`-Integration.
 2. NIBE Modbus-40 Host, Port und Unit-ID werden im Config Flow zur Laufzeit abgefragt; keine Adressen oder Zugangsdaten ins Repository schreiben.
 3. Die `little`-Wortreihenfolge ist an 11 und 1489 bestätigt; noch mit 1491, 2305 und 2408 abgleichen.
@@ -128,3 +130,4 @@ Phase 4 implementiert Config Flow, gemeinsame native Modbus-Unit, Registerdecode
 ---
 
 **Entscheidung:** Der Live-Test bestätigt die Basisintegration und die genannten Messwerte. Fehlende beziehungsweise ungültige Quellen bleiben sichtbar und roh nachvollziehbar; vollständige Betriebszustands- und COP-Ableitungen warten auf weitere Quellenprüfung.
+

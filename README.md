@@ -61,3 +61,6 @@ Do not treat a matching value alone as proof of the register meaning. Record the
 - [`registermatrix.csv`](registermatrix.csv): complete reviewed CSV matrix and status.
 - [`registeruebersicht.md`](registeruebersicht.md): source review, register findings and open verification items.
 - [`architektur.md`](architektur.md): implementation architecture and phase status.
+- [`CHANGELOG.md`](CHANGELOG.md): human-readable version history, starting at the documented alpha project baseline `v0.0.1a`.
+- [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md): prioritized practical checks and known limitations with a fill-in template for measurements.
+

@@ -1,0 +1,45 @@
+# Changelog
+
+Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher Reihenfolge zusammen. Der erste Eintrag `v0.0.1a` dokumentiert rückblickend den Start der Alpha-Arbeit. Die erste im Integrationsmanifest verwendete Version war `0.1.0`; die aktuelle Manifestversion bleibt `0.3.0`.
+
+## v0.0.1a — Projektstart und Registerprüfung
+
+**Ausgangslage:** Aufbau einer privaten NIBE-Integration für Home Assistant. Zielgeräte sind NIBE VVM S320, F2050 und ERS10-400.
+
+- Der bereitgestellte Modbus-Export wurde als Registermatrix mit 893 Einträgen aufbereitet.
+- Register wurden nach Registertyp und Adresse unterschieden, damit gleich nummerierte Input- und Holding-Register nicht verwechselt werden.
+- Gerätezuordnungen und Registerbedeutungen wurden als vorläufig, wahrscheinlich oder bestätigt dokumentiert.
+- Unbekannte Datenformate, Skalierungen und Enum-Codes wurden als offene Prüfstellen festgehalten.
+- Die Architektur legte einen lesenden Standardbetrieb über Home Assistants native Modbus-Integration fest.
+
+## v0.1.0 — Erste lauffähige Integrationsbasis
+
+- Einrichtungsdialog für Modbus TCP mit Host, Port und Unit-ID ergänzt.
+- Die Integration verwendet Home Assistants native Modbus-Integration und öffnet keine eigene TCP-Verbindung.
+- Register werden gebündelt gelesen und als Home-Assistant-Sensoren bereitgestellt.
+- Rohwörter, dekodierter Wert, Registeradresse und Prüfhinweise bleiben an den Sensoren nachvollziehbar.
+- Unbekannte Registercodes bleiben Zahlenwerte; ungeprüfte Bedeutungen werden nicht automatisch erfunden.
+- Ein optionaler Schreibpfad für den Warmwassermodus wurde auf die dokumentierten Werte 0 bis 2 beschränkt und standardmäßig deaktiviert.
+- HACS- und Marketplace-Metadaten sowie Installations- und Kompatibilitätshinweise wurden ergänzt.
+
+## v0.2.0 — Korrekturen nach Live-Prüfung
+
+- Die Wortreihenfolge `little` wurde anhand von Register 1489 (Verdichterstarts: 3880) und Register 11 (Gradminuten: -105,2 GM) bestätigt.
+- Ungültige Rohwerte für Sauggastemperatur 1481 und Niederdruck 1802 werden als nicht verfügbar behandelt, statt extreme Messwerte als plausible Temperaturen oder Drücke auszugeben.
+- Register 2305 wurde als Kandidat für aktuelle elektrische Leistung in kW geführt. Der separat gemeldete Wert 2842,0 kWh ist damit noch nicht derselben Datenquelle zugeordnet.
+- Die NIBE-Geräte ERS10-400, F2050-6 und VVM S320 wurden anhand des Praxistests in der Kompatibilitätsdokumentation erfasst.
+- Für den ERS-Ventilationsmodus wurde trotz Rohwert 0 keine unbelegte Zustandsbedeutung festgelegt.
+
+## v0.3.0 — Branding und F2050-Zuordnung
+
+- Quadratisches NIBE-Symbol und breites NIBE-Logo unter `custom_components/nibe/brand/` ergänzt.
+- Die Sensoren für erzeugte Heizenergie (2283), erzeugte Warmwasserenergie (2285) und deren Summe wurden dem F2050-Gerät zugeordnet.
+- Die genannten Energiesensoren tragen auf Wunsch die Bezeichnung „heute“. NIBE-Unterlagen beschreiben die Quellregister jedoch als Energie der letzten bzw. aktuellen Stunde; die Tagesperiode muss am Regler bestätigt werden.
+- Angeforderte Verdichterfrequenz 301 wurde dem F2050 zugeordnet und auf den dokumentierten Faktor 10 gestellt.
+- Angeforderte Verdichterfrequenz 302 wurde dem F2050 zugeordnet. Typ und Faktor aus der CSV bleiben vorerst unverändert, weil dazu noch kein passender NIBE-Beleg gefunden wurde.
+- README und Registerübersicht nennen F2050, VVM S320 und ERS10-400 als Kompatibilitätsziele.
+
+## Geplante nächste Schritte
+
+Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.
+

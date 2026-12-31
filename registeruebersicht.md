@@ -87,6 +87,8 @@ Die ausgewählten relevanten Register sind in der Custom Integration als Sensore
 
 Weitere Praxisprüfungen betreffen Register 1491, die Energieeinheit/Quelle und die übrigen COP-Datenquellen. Ein Gesamtmodus oder COP wird weiterhin nicht aus ungeprüften Quellen berechnet.
 
+Die vollständige, priorisierte Abarbeitungsliste mit Protokollvorlage steht in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md). Die menschenlesbare Versionshistorie steht in [`CHANGELOG.md`](CHANGELOG.md).
+
 ## Ergebnisse der Internetrecherche
 
 - NIBE dokumentiert Register 1805 `Defrost`: 0 aus, 1 aktiv, 2 passiv. Quelle: [NIBE Technical Information Modbus S-Series](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf).
@@ -96,4 +98,5 @@ Weitere Praxisprüfungen betreffen Register 1491, die Energieeinheit/Quelle und 
 - NIBE ModbusManager für SMO40 nennt die ERS1 Abluftstufen und Zuluftstufen als Prozentwerte mit R/W. Da es eine andere Produkt-/Registerdarstellung ist, ist das Beleg für die Bedeutung der Stufen, aber keine Freigabe für Schreiben an der S320 ohne Modell-/Firmwareabgleich. Quelle: [NIBE Modbus 40 SMO 40](https://headless.nibe.eu/download/18.9a97aba184a9b5f272c79/1669796426064/Modbus%2040%20NIBE%20SMO%2040.pdf).
 - NIBE S-Series Registerliste V1.1 bezeichnet 2305 als aktuelle Gesamtleistungsaufnahme und 2307 als Komponentenwert. Die bereitgestellte CSV nennt 2408 als Komponentenwert, und deine Entity-ID `..._32409` passt zu 2408 plus Offset 30001. Deshalb bleibt 2408 in der Matrix mit einem Versionshinweis. Quelle: [NIBE Modbus register S-serien V1.1](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf).
 - Die CSV und die öffentliche Doku belegen keinen vollständigen Enum für Register 104 (`Ventilationsmodus`), 694 (`Brauchwasserkomfort`) und 1129 (Brauchwasser-Betriebsmodus); diese bleiben offen. Die NIBE S-Series-Unterlage nennt ID 1801 als BP4-Druck in bar und ID 1802 als BP2-Niederdruckschalter in bar. Die bereitgestellte CSV nennt ID 1802 dagegen BP8; dieser Bezeichnerkonflikt bleibt sichtbar.
+
 
