@@ -35,6 +35,8 @@ PLATFORMS = [
     Platform.NUMBER,
     Platform.BUTTON,
     Platform.IMAGE,
+    Platform.WATER_HEATER,
+    Platform.CLIMATE,
 ]
 
 
@@ -49,18 +51,18 @@ class DeviceKey(StrEnum):
     """Logical NIBE devices shown in Home Assistant."""
 
     VVM = "vvm_s320"
-    F2050 = "f2050_6"
+    F2050 = "f2050_6"  # Stable device and entity IDs across the F2050 rename.
     ERS = "ers10_400"
 
 
 DEVICE_NAMES = {
     DeviceKey.VVM: "NIBE VVM S320",
-    DeviceKey.F2050: "NIBE F2050-6",
+    DeviceKey.F2050: "NIBE F2050",
     DeviceKey.ERS: "NIBE ERS10-400",
 }
 
 DEVICE_MODELS = {
     DeviceKey.VVM: "VVM S320",
-    DeviceKey.F2050: "F2050-6",
+    DeviceKey.F2050: "F2050",
     DeviceKey.ERS: "ERS10-400",
 }

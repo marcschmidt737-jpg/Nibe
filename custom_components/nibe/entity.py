@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -11,10 +12,22 @@ from .modbus import RegisterReading
 from .registers import RegisterSpec
 
 
-class NibeLocalEntity(CoordinatorEntity[NibeCoordinator]):
-    """Local or derived entity on one controller device."""
+class NibeBaseEntity(CoordinatorEntity[NibeCoordinator]):
+    """Read values only from a successfully updated controller."""
 
     _attr_has_entity_name = True
+
+    def value_for(self, key: str) -> int | float | None:
+        """Return a live value only from a successfully read register."""
+        data = self.coordinator.data
+        if data is None or not self.coordinator.last_update_success:
+            return None
+        reading = data.readings.get(key)
+        return reading.value if reading and not reading.error else None
+
+
+class NibeLocalEntity(NibeBaseEntity):
+    """Local or derived entity on one controller device."""
 
     def __init__(
         self, coordinator: NibeCoordinator, device: DeviceKey, key: str, name: str
@@ -31,10 +44,8 @@ class NibeLocalEntity(CoordinatorEntity[NibeCoordinator]):
         )
 
 
-class NibeEntity(CoordinatorEntity[NibeCoordinator]):
+class NibeEntity(NibeBaseEntity):
     """A register-backed NIBE entity."""
-
-    _attr_has_entity_name = True
 
     def __init__(self, coordinator: NibeCoordinator, spec: RegisterSpec) -> None:
         super().__init__(coordinator)
@@ -89,3 +100,26 @@ class NibeEntity(CoordinatorEntity[NibeCoordinator]):
             if self.coordinator.data is not None
             else [],
         }
+
+
+class NibeModeEntity(NibeEntity):
+    """Share one verified register mapping between a device and its selector."""
+
+    def __init__(
+        self, coordinator: NibeCoordinator, spec: RegisterSpec, name: str,
+        modes: dict[int, str],
+    ) -> None:
+        super().__init__(coordinator, spec)
+        self._attr_name = name
+        self._modes = modes
+        self._codes = {label: code for code, label in modes.items()}
+
+    @property
+    def mode_label(self) -> str | None:
+        value = self.value_for(self.spec.key)
+        return self._modes.get(int(value)) if value is not None else None
+
+    async def async_write_mode(self, label: str) -> None:
+        if label not in self._codes:
+            raise HomeAssistantError(f"Unbekannter NIBE-Modus {label}")
+        await self.coordinator.async_write_control_register(self.spec.address, self._codes[label])

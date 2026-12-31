@@ -26,7 +26,7 @@ from .const import (
 from .coordinator import NibeCoordinator
 from .entity import NibeEntity, NibeLocalEntity
 from .modbus import RegisterReading
-from .registers import NUMBER_KEYS, REGISTERS, RegisterSpec
+from .registers import CONTROL_ONLY_KEYS, NUMBER_KEYS, REGISTERS, RegisterSpec
 
 DEVICE_CLASSES = {
     "temperature": SensorDeviceClass.TEMPERATURE,
@@ -65,6 +65,7 @@ async def async_setup_entry(
         if (show_diagnostics or not spec.diagnostic)
         and spec.key not in {"max_compressor_frequency_heating", "extra_dhw_active", "additional_heat_steps"}
         and spec.key not in NUMBER_KEYS
+        and spec.key not in CONTROL_ONLY_KEYS
     ]
     entities.append(NibeThermalEnergyLastHourSensor(coordinator))
     entities.append(NibeCurrentCopSensor(coordinator))
@@ -389,7 +390,7 @@ class NibeHeatRecoverySensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
     """Estimate ERS heat recovery from its three live temperature sensors."""
 
     _attr_has_entity_name = True
-    _attr_name = "Wärmerückgewinnung (berechnet)"
+    _attr_name = "Wärmerückgewinnung"
     _attr_native_unit_of_measurement = "%"
     _attr_suggested_display_precision = 1
     _attr_state_class = SensorStateClass.MEASUREMENT

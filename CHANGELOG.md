@@ -166,6 +166,31 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 - Alle bisherigen Funktionen einschließlich der Lüftungsstufen sind vom Betreiber getestet und freigegeben.
 - Der neue Taster „Alarm Filterwechsel zurücksetzen“ bietet die Aktion „Drücken“ bei alleiniger Meldung 222. Da H22 ein allgemeiner Alarmreset ist, liest die Integration I1975 und I1976 vor jedem der beiden Schritte erneut. Eine fehlende oder abweichende Rückmeldung sperrt den Vorgang. Das Filterintervall bleibt unverändert. Die Wirkung des Tasters muss beim nächsten Filterwechsel an der Anlage geprüft werden.
 
+## v0.9.0 — Raumthermostat, Boiler und Lüftungsanlage
+
+### VVM S320
+
+- Der neue Raumthermostat zeigt die bestätigte Raumtemperatur BT50. „Auto“ verwendet die Heizkurve ohne Raumeinfluss. „Heizen“ aktiviert den Raumeinfluss über H202 und ermöglicht den Sollwert über H206 von 5,0 bis 30,0 °C. Die Wirkung beider Einstellungen am Regler steht zur Prüfung aus.
+- „Aus“ ist auf Wunsch bis zur Prüfung des manuellen Anlagenbetriebs gesperrt. Die Thermostattribute zeigen H181, H237 und H2743 zum Vergleich. Keines dieser Register ist schreibbar. Auch der Raumfühlerfaktor H210 bleibt unverändert.
+- Der Brauchwasserspeicher erscheint in Home Assistant als Boiler. BT7 liefert die Temperatur oben im Speicher. Die Auswahl Niedrig, Mittel, Hoch oder Smart Control verwendet H56 und bleibt mit dem bestehenden Auswahlfeld synchron.
+- Die beiden bisherigen NAT-Sensoren wechseln in die Konfiguration. NAT lässt −40,0 bis +20,0 °C zu, Delta T NAT 1,0 bis 25,0 °C. Beide Eingaben haben eine Nachkommastelle. Referenzen auf die bisherigen Sensoren in Dashboards und Automationen bitte auf die neuen Zahlenfelder umstellen.
+- BT1 steht vor Außentemperatur und gedämpfter Außentemperatur. BT2, BT3, BT50, BT6 und BT7 stehen vor Vorlauf, Rücklauf, Raumtemperatur, Brauchwasser Ladung und Brauchwasser Oben. Der Binärsensor „Zusatzheizung aktiv“ zeigt „nein“ und „ja“ an. Bestehende Automationen behalten die Zustände `off` und `on`.
+- „Mehr Brauchwasser Restdauer“ ist als regulärer Sensor bestätigt. Die Diagnosekopien beider PV-Schalter und des Brauchwassertasters entfallen. Der Status für mehr Brauchwasser bleibt erhalten. Der Betreiber hat die Heizkurvengrafik als plausibel bestätigt.
+
+### ERS10-400
+
+- Die neue Klimaentität „Lüftungsanlage“ bietet die Lüfterprofile Normal und Stufe 1 bis 4. Das bestehende Auswahlfeld bleibt erhalten. Beide verwenden H104. Die Klimaentität zeigt die Ablufttemperatur an.
+- BT20, BT21, BT22 und BT23 kennzeichnen Abluft, Fortluft, Zuluft und Außenluft. Die Bypasstemperatur erhält die Registerkennung H1044, da der Einstellwert keinen eigenen Temperaturfühler besitzt. „Wärmerückgewinnung“ behält ihre bisherige Berechnung.
+
+### F2050
+
+- Aus „NIBE F2050-6“ wird „NIBE F2050“. Die bisherige Gerätekennung bleibt bestehen. „Energy log - Energie durch PV erzeugt“ folgt der einheitlichen Schreibweise.
+- „Verdichterstatus Detail“ wurde bestätigt und von der Diagnose zu den regulären Sensoren verschoben.
+
+### Prüfung
+
+- Die automatisierten Prüfungen umfassen jetzt auch die NAT-Eingaben, das Sperren nicht freigegebener Betriebsarten, den fehlenden Raumfühler, die vier Boilerprogramme und alle fünf Lüftungsprofile. Der [Prüfplan](KNOWN_ISSUES.md) enthält die ausstehenden Vergleiche an der Anlage.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.

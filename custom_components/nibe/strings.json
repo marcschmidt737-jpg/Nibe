@@ -55,5 +55,15 @@
     "error": {
       "invalid_hours": "Enter a whole number of hours between 0 and 1,000,000."
     }
+  },
+  "entity": {
+    "binary_sensor": {
+      "additional_heat_active": {
+        "state": {
+          "off": "no",
+          "on": "yes"
+        }
+      }
+    }
   }
 }

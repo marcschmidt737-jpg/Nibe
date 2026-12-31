@@ -92,6 +92,17 @@ class NibeStateSensor(NibeEntity, BinarySensorEntity):
             self._attr_name = name
         if unique_suffix:
             self._attr_unique_id = f"{coordinator.entry.entry_id}_{unique_suffix}"
+        if key == "additional_heat_steps":
+            self._attr_translation_key = "additional_heat_active"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """Retain binary on/off for automations and expose the operator's wording."""
+        attrs = super().extra_state_attributes
+        if self.spec.key == "additional_heat_steps":
+            state = self.is_on
+            attrs["status_text"] = ("ja" if state else "nein") if state is not None else None
+        return attrs
 
     @property
     def is_on(self) -> bool | None:

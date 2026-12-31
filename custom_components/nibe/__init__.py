@@ -17,7 +17,7 @@ from homeassistant.components.modbus import async_get_unit
 
 from .const import CONF_RUNTIME_OFFSET, CONF_UNIT_ID, DOMAIN, PLATFORMS
 from .coordinator import NibeCoordinator
-from .registers import NUMBER_KEYS, REGISTERS_BY_KEY
+from .registers import CONTROL_ONLY_KEYS, NUMBER_KEYS, REGISTERS_BY_KEY
 
 
 @dataclass(slots=True)
@@ -84,7 +84,7 @@ def _remove_retired_entities(hass: HomeAssistant, entry: NibeConfigEntry) -> Non
         ("sensor", "holding_694_hot_water_comfort_raw"),
         ("sensor", "input_1129_dhw_comfort_mode_raw"),
     }
-    for key in NUMBER_KEYS:
+    for key in (*NUMBER_KEYS, *CONTROL_ONLY_KEYS):
         spec = REGISTERS_BY_KEY[key]
         obsolete.add(("sensor", f"holding_{spec.address}_{key}"))
 

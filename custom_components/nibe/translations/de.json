@@ -55,5 +55,15 @@
     "error": {
       "invalid_hours": "Bitte gib ganze Stunden zwischen 0 und 1.000.000 ein."
     }
+  },
+  "entity": {
+    "binary_sensor": {
+      "additional_heat_active": {
+        "state": {
+          "off": "nein",
+          "on": "ja"
+        }
+      }
+    }
   }
 }

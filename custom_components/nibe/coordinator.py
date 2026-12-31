@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from types import MappingProxyType
@@ -42,10 +43,15 @@ READ_PLAN = build_read_plan(REGISTERS) + build_read_plan(CURVE_LIMITS)
 CUSTOM_CURVE_PLAN = build_read_plan(CURVE_POINTS)
 ALARM_RESET_REGISTER = 22
 CONTROL_MODES = {56: HOT_WATER_MODES, 104: VENTILATION_MODES}
+# Bounds are in signed raw register units, before applying the CSV divisor.
 CONTROL_WRITE_RANGES = {
     26: (0, 15),
     30: (-10, 10),
     119: (1, 24),
+    140: (-400, 200),
+    141: (10, 250),
+    202: (0, 1),
+    206: (50, 300),
     697: (1, 1),
     1069: (0, 1),
     1070: (0, 1),
@@ -67,6 +73,27 @@ CONTROL_REGISTERS: dict[int, RegisterSpec] = {
     and spec.device in (DeviceKey.VVM, DeviceKey.ERS)
     and (spec.address in CONTROL_WRITE_RANGES or spec.address in CONTROL_MODES)
 }
+
+
+def setting_raw_value(spec: RegisterSpec, value: float) -> int:
+    """Validate a displayed value and return whole units at the register scale."""
+    if (
+        spec.register_type != RegisterType.HOLDING
+        or CONTROL_REGISTERS.get(spec.address) != spec
+        or spec.address not in CONTROL_WRITE_RANGES
+    ):
+        raise HomeAssistantError("Dieses NIBE-Register ist kein freigegebenes Zahlenfeld.")
+    low, high = CONTROL_WRITE_RANGES[spec.address]
+    if (
+        type(value) not in (int, float)
+        or not low / spec.divisor <= value <= high / spec.divisor
+    ):
+        raise HomeAssistantError("Wert außerhalb des zulässigen NIBE-Einstellbereichs.")
+    scaled = value * spec.divisor
+    raw = round(scaled)
+    if not math.isclose(scaled, raw, rel_tol=0, abs_tol=1e-8):
+        raise HomeAssistantError("Ungültige Schrittweite für diese NIBE-Einstellung.")
+    return raw
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +138,7 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
         self.entry = entry
         self.unit = unit
         self._filter_reset_lock = asyncio.Lock()
+        self._control_lock = asyncio.Lock()
         self._runtime_store = Store(
             hass, 1, f"{DOMAIN}_{entry.entry_id}_daily_runtime"
         )
@@ -332,12 +360,21 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
                     f"NIBE holding register {address} requires {minimum}–{maximum}"
                 )
 
+        # A selector and its climate/boiler counterpart can target the same
+        # address. Never interleave a second write with the first readback.
+        async with self._control_lock:
+            await self._async_write_and_verify(CONTROL_REGISTERS[address], value)
+        await self.async_request_refresh()
+
+    async def _async_write_and_verify(self, spec: RegisterSpec, value: int) -> None:
+        """Perform one previously validated write and verify its raw value."""
+        address = spec.address
         LOGGER.info("Writing NIBE holding register %s value %s", address, value)
         try:
-            # Negative s8 offsets are sign-extended to one Modbus word.
+            # Sign-extend negative s8 offsets and s16 temperatures to one word.
             await self.unit.write_register(address, value & 0xFFFF)
             readback = await self.unit.read_holding_registers(address, 1)
-            actual, _ = decode_words(CONTROL_REGISTERS[address], tuple(readback))
+            actual, _ = decode_words(spec, tuple(readback))
         except (ModbusError, OSError, TimeoutError, RegisterDecodeError) as err:
             raise HomeAssistantError(
                 f"NIBE holding register {address} write/readback failed"
@@ -346,4 +383,3 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
             raise HomeAssistantError(
                 f"NIBE holding register {address} readback did not match"
             )
-        await self.async_request_refresh()
