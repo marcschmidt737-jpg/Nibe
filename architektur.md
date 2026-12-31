@@ -1,7 +1,7 @@
 # Architekturentwurf – NIBE Custom Integration
 
 **Phase:** 4 – Implementierung  
-**Status:** v0.4.0 implementiert; Hardware-Verifikation der offenen Punkte steht aus  
+**Status:** v0.4.1 implementiert; Hardware-Verifikation der offenen Punkte steht aus  
 **Zielversion Home Assistant Core:** 2026.12.4
 **Grundlage:** `registermatrix.csv` und `registeruebersicht.md` aus Phasen 1–2
 
@@ -103,13 +103,13 @@ Eine Entity-Plattform veröffentlicht die ausgewählten relevanten Register auch
 
 ## 8. Verzeichnis- und Releaseplanung
 
-Version 0.4.0 umfasst Config Flow, die gemeinsam genutzte native Modbus-Unit, Registerdecoder, Coordinator und überwiegend read-only Sensoren. Sie stellt 2283/2285 und deren Summe wieder als Stundenwerte dar, ergänzt die angeforderten Sensoren und opt-in Holding-Register-Steuerungen und führt den vorläufigen COP ein. Das quadratische Logo und die F2050-Zuordnung bleiben bestehen. Die 32-Bit-Wortreihenfolge `little` ist für Register 11 und 1489 live bestätigt. Als nächste Phase folgt die Praxisprüfung der offenen Messwerte und Controls.
+Version 0.4.1 behält die Funktionen aus v0.4.0 bei und behebt den Home-Assistant-2026-Plattformimport, die ungültige RPM-Device-Class und den Options Flow. Plattformmodule werden vor dem Weiterleiten im Executor vorgeladen. Der Options Flow liest den Config Entry über die von Home Assistant bereitgestellte Eigenschaft. Als nächste Phase folgt die Praxisprüfung der offenen Messwerte und Controls.
 
 ## 9. Offene Punkte für die Praxisprüfung
 
 Die abarbeitbare Liste mit Prioritäten, konkreten Prüfschritten und Protokollvorlage steht in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md). Die nachfolgenden Punkte sind die kurze Architektur-Zusammenfassung und werden dort ausführlicher behandelt.
 
-1. Verbindungsaufbau über Core 2026.12.4 und die native `modbus`-Integration.
+1. Verbindungsaufbau über Core 2026.12.4 und die native `modbus`-Integration; Plattformmodule werden vor dem Forwarding im Executor vorgeladen.
 2. NIBE Modbus-40 Host, Port und Unit-ID werden im Config Flow zur Laufzeit abgefragt; keine Adressen oder Zugangsdaten ins Repository schreiben.
 3. Die `little`-Wortreihenfolge ist an 11 und 1489 bestätigt; noch mit 1491, 2305 und 2408 abgleichen.
 4. BP9 551, Sauggas 1481, Niederdruck 1802 und Rohwert 1902 wurden aus den aktiven Entities entfernt. Eine spätere Wiederaufnahme benötigt eine neue, plausible Live-Quelle und eine bestätigte Zuordnung.

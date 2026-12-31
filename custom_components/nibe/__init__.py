@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import importlib
 from dataclasses import dataclass
 
 from homeassistant.config_entries import ConfigEntry
@@ -43,6 +45,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: NibeConfigEntry) -> bool
         await coordinator.async_config_entry_first_refresh()
     except UpdateFailed as err:
         raise ConfigEntryNotReady("NIBE Modbus read failed during setup") from err
+    await asyncio.gather(
+        *(
+            hass.async_add_executor_job(
+                importlib.import_module,
+                f"custom_components.{DOMAIN}.{platform.value}",
+            )
+            for platform in PLATFORMS
+        )
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True

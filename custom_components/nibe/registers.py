@@ -129,7 +129,7 @@ REGISTERS: tuple[RegisterSpec, ...] = (
 
     # F2050-6 compressor and refrigerant circuit (EB101/EP14).
     _input("bp8_dew_temperature", 550, "Niederdruck (EB101 BP8 dew)", "BP8 Taupunkttemperatur", DeviceKey.F2050, "s16", 10, "°C", "temperature", diagnostic=True, verification="confirmed"),
-    _input("f2050_fan_rpm", 557, "Ventilator U/min (EB101-EP14)", "Ventilatordrehzahl", DeviceKey.F2050, "u16", 1, "rpm", "rotational_speed", verification="probable"),
+    _input("f2050_fan_rpm", 557, "Ventilator U/min (EB101-EP14)", "Ventilatordrehzahl", DeviceKey.F2050, "u16", 1, "rpm", verification="probable"),
     _input("f2050_fan_status_raw", 556, "Ventilatorstatus (EB101-EP14)", "Ventilatorstatus Rohwert", DeviceKey.F2050, "u8", state_class=None, diagnostic=True, verification="unknown", note="Read-only raw status candidate for the fan that currently reports 0 rpm."),
     _input("f2050_fan_speed_candidate_1968", 1968, "Ventilatordrehzahl (EB101-EP14), Register 1968", "Ventilatordrehzahl Kandidat 1968 Rohwert", DeviceKey.F2050, "u8", state_class=None, diagnostic=True, verification="unknown", note="CSV lists a second fan-speed candidate without a unit or scaling; keep as a raw diagnostic value until compared live."),
     _input("f2050_fan_speed_candidate_1974", 1974, "Ventilatordrehzahl (EB100-EP14), Register 1974", "Ventilatordrehzahl Kandidat 1974 Rohwert", DeviceKey.F2050, "u8", state_class=None, diagnostic=True, verification="unknown", note="CSV lists a second fan-speed candidate without a unit or scaling; keep as a raw diagnostic value until compared live."),

@@ -118,7 +118,9 @@ Diese Einträge sind geschlossen und stehen nicht mehr auf der aktiven Prüflist
 
 **Betroffen:** Home Assistant Core 2026.12.4 und native Modbus-Integration.
 
-**Prüfschritte:** Installation/Update, Neustart, Verbindungsabbruch und Wiederkehr, mehrere Pollzyklen sowie einen nicht erreichbaren Registerblock beobachten. Die Entity-Attribute last_successful_coordinator_update und failed_register_blocks zum Log abgleichen. Notieren, ob nur der betroffene Block oder alle Sensoren nicht verfügbar werden. Die Integration gibt 2026.9.0 als Mindestversion an; die Zielanlage läuft mit Core 2026.12.4.
+**Bekannt:** Seit v0.4.1 werden Plattformmodule vor dem Weiterleiten im Executor vorgeladen, um den synchronen Modulimport im Event-Loop zu vermeiden. Der HA-Log-Screenshot zeigte diesen Import als blockierenden Aufruf.
+
+**Prüfschritte:** v0.4.1 installieren, Integration neu laden und prüfen, ob der Eintrag startet und die Sensorplattform angelegt wird. Danach Verbindungsabbruch und Wiederkehr, mehrere Pollzyklen sowie einen nicht erreichbaren Registerblock beobachten. Entity-Attribute `last_successful_coordinator_update` und `failed_register_blocks` mit dem Log abgleichen. Die Integration gibt 2026.9.0 als Mindestversion an; die Zielanlage läuft mit Core 2026.12.4.
 
 ### KI-15 — Branding nach Update in beiden Ansichten prüfen
 

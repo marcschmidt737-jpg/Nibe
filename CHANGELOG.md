@@ -54,6 +54,14 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 - Eine letzte erfolgreiche Coordinator-Aktualisierung und fehlgeschlagene Registerblöcke sind nun an Registersensoren als Attribute sichtbar.
 - README warnt sichtbar vor der Installation im frühen Entwicklungsstadium. Manifestversion auf `0.4.0` angehoben.
 
+## v0.4.1 — Plattformimport für Home Assistant 2026.12
+
+- Sensor-, Schalter-, Zahlen- und weitere Plattformmodule werden vor dem Weiterleiten des Config Entry im Executor vorgeladen. Das vermeidet den von Python 3.14/Home Assistant 2026 gemeldeten synchronen `import_module`-Dateizugriff im Event-Loop.
+- Die RPM-Entität verwendet keine nicht vorhandene Home-Assistant-Sensorklasse mehr; der Wert bleibt mit Einheit `rpm` sichtbar.
+- Der Options Flow nutzt die von Home Assistant bereitgestellte read-only Eigenschaft `self.config_entry` statt sie selbst zu setzen.
+- Die Integration bleibt auf die native gemeinsame Modbus-Unit ausgerichtet; Registerzugriff, Polling und Sensorlogik ändern sich nicht.
+- Manifestversion auf `0.4.1` angehoben. Der Start auf dem konkreten Home-Assistant-System muss nach Update weiterhin praktisch bestätigt werden.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.

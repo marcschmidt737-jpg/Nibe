@@ -85,14 +85,11 @@ class NibeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         config_entry: config_entries.ConfigEntry,
     ) -> NibeOptionsFlow:
         """Return the NIBE options flow."""
-        return NibeOptionsFlow(config_entry)
+        return NibeOptionsFlow()
 
 
 class NibeOptionsFlow(config_entries.OptionsFlow):
     """Configure diagnostics, verified controls, and 32-bit word order."""
-
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        self.config_entry = config_entry
 
     async def async_step_init(
         self, user_input: dict[str, object] | None = None

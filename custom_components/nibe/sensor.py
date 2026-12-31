@@ -31,7 +31,6 @@ DEVICE_CLASSES = {
     "pressure": SensorDeviceClass.PRESSURE,
     "frequency": SensorDeviceClass.FREQUENCY,
     "power": SensorDeviceClass.POWER,
-    "rotational_speed": SensorDeviceClass.ROTATIONAL_SPEED,
 }
 STATE_CLASSES = {
     "measurement": SensorStateClass.MEASUREMENT,
