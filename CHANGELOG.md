@@ -112,6 +112,33 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 
 - Die README ist vollständig auf Englisch. Registerübersicht, Architektur, Prüfliste und Matrix sind auf v0.6.0 abgestimmt. Das ergänzte Register I2166 steht am Ende der Matrix, sodass die 893 ursprünglichen Zeilen wieder zum Export passen.
 
+## v0.7.0 — Laufzeiten, Langzeit-COP und abgeschlossene ERS-Bedienung
+
+### Hinweise zum Update
+
+- Die ERS10-400 lässt die vorgesehenen Eingaben dauerhaft zu, auch bei bisher deaktivierter Schreibfreigabe. Die VVM S320 behält ihren eigenen Schalter. Durch das Update selbst wird kein Register geschrieben.
+- Die direkte Stundeneingabe auf der F2050-6 ist durch einen Bestätigungsdialog in den NIBE-Optionen ersetzt. Ein bereits gespeicherter Korrekturbetrag bleibt erhalten.
+- Die durchschnittliche Laufzeit wechselt von einer Zahl in Minuten zu einer Anzeige in Stunden und Minuten. Automationen können die Zahl aus dem Attribut `average_minutes` verwenden. Die entfernten Entitäten und ERS-Diagnosekopien werden anhand ihrer IDs aus der Registry dieses Eintrags entfernt.
+- Das NIBE-Logo steht am Anfang der englischen README, die auch als Detailseite im Marketplace und in HACS dient. Das quadratische Integrationssymbol bleibt im Brand-Ordner.
+
+### F2050-6
+
+- Die erzeugte Wärmemenge für Heizung und Warmwasser sowie der stündliche Verbrauch beider Betriebsarten wechseln von der VVM auf die Außengerätekarte.
+- „COP Langzeit“ wechselt ebenfalls zur F2050-6. Die Integration teilt den vorhandenen Zählerstand Gesamtproduktion I3821 durch Gesamtverbrauch I3823. Bei fehlenden Werten oder null Verbrauch bleibt der Sensor nicht verfügbar. Die Berechnung ab Installationszeitpunkt entfällt.
+- Die Stundenkorrektur zeigt nach OK den eingegebenen Betrag. „Ja“ ersetzt den bisherigen Zuschlag und „Abbrechen“ verwirft den Entwurf. Das Eingabefeld ist danach leer. Die Korrektur bleibt lokal.
+- „Ø Verdichterlaufzeit“ und „Ø Verdichterlaufzeit heute“ zeigen die durchschnittliche Laufzeit pro Start in `h:mm`. Der tägliche Mittelwert verwendet beide Betriebsarten gemeinsam und übersteht Neustarts. Grundlage sind die unveränderten Zählerdifferenzen seit dem ersten gültigen Messpaar des lokalen Tages.
+- „Verdichterstatus“ behält die frühere Umrechnung in Hz bei. 0 bedeutet Aus und 1 An. Wenn I141 keine eindeutige Aussage liefert, zieht die Integration die aktuelle Verdichterfrequenz I1803 heran. Das Attribut `status_register` zeigt die verwendete Quelle.
+
+### VVM S320
+
+- „Umschaltventil“ zeigt Heizung oder Brauchwasser. „Inneneinheit Unterzähler“ ist ebenfalls als regulärer Sensor bestätigt.
+- „Gesamtenergie EME20“ wechselt in die Diagnose. Das Register gehört zur PV-Anbindung. Die Zuordnung zum Eigenverbrauch der Wärmepumpe ist offen.
+- Die nicht verfügbaren Energiezähler seit Integrationsbeginn, die Leistungsaufnahme I2166, BT63, die zusätzliche Stufenanzeige sowie die beiden stündlichen Zusatzheizungsverbräuche entfallen. „Zusatzheizung aktiv“ bleibt erhalten.
+
+### ERS10-400
+
+- Zugriffsschalter, Freigabeoption und doppelte Diagnoseanzeigen entfallen. Sollwerte und Filterintervall lassen sich direkt bearbeiten. H1043 für die minimale Fortlufttemperatur ist vollständig entfernt. Die Bypasstemperatur H1044 bleibt als regulärer, nur lesbarer Sensor sichtbar.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.

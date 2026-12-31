@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from types import MappingProxyType
 from typing import Mapping
@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 from modbus_connection import ModbusError, ModbusUnit
 
 from .const import (
@@ -54,7 +55,6 @@ CONTROL_WRITE_RANGES = {
     1040: (0, 100),
     1041: (0, 100),
     1042: (1, 100),
-    1043: (0, 10),
 }
 CONTROL_REGISTERS: dict[int, RegisterSpec] = {
     spec.address: spec
@@ -64,16 +64,33 @@ CONTROL_REGISTERS: dict[int, RegisterSpec] = {
 
 
 @dataclass(frozen=True, slots=True)
+class DailyRuntime:
+    """Paired controller counters for one local day, unaffected by calibration."""
+
+    since: str
+    initial_hours: int
+    initial_starts: int
+    hours: int
+    starts: int
+    word_order: str
+
+    @property
+    def elapsed_hours(self) -> int:
+        return self.hours - self.initial_hours
+
+    @property
+    def new_starts(self) -> int:
+        return self.starts - self.initial_starts
+
+
+@dataclass(frozen=True, slots=True)
 class NibeSnapshot:
     """Values from one update cycle."""
 
     readings: Mapping[str, RegisterReading]
     updated_at: datetime
     failed_blocks: tuple[str, ...] = ()
-    thermal_energy_since_setup_kwh: float = 0.0
-    electrical_energy_since_setup_kwh: float = 0.0
-    energy_tracking_started_at: str | None = None
-    energy_tracking_ready: bool = False
+    daily_runtime: DailyRuntime | None = None
 
 
 class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
@@ -87,10 +104,11 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
     ) -> None:
         self.entry = entry
         self.unit = unit
-        self._energy_store = Store(
-            hass, 1, f"{DOMAIN}_{entry.entry_id}_energy_tracking"
+        self._runtime_store = Store(
+            hass, 1, f"{DOMAIN}_{entry.entry_id}_daily_runtime"
         )
-        self._energy_tracker: dict[str, object] | None = None
+        self._daily_runtime: DailyRuntime | None = None
+        self._runtime_loaded = False
         super().__init__(
             hass,
             LOGGER,
@@ -165,112 +183,69 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
 
         if successful_blocks == 0:
             raise UpdateFailed("No NIBE register block could be read")
-        updated_at = datetime.now().astimezone()
-        thermal_kwh, electrical_kwh, started_at, tracking_ready = (
-            await self._async_update_energy_tracker(readings, updated_at)
-        )
+        updated_at = dt_util.now()
+        day = await self._async_daily_runtime(readings, updated_at, word_order)
         return NibeSnapshot(
             readings=MappingProxyType(readings),
             updated_at=updated_at,
             failed_blocks=tuple(failures),
-            thermal_energy_since_setup_kwh=thermal_kwh,
-            electrical_energy_since_setup_kwh=electrical_kwh,
-            energy_tracking_started_at=started_at,
-            energy_tracking_ready=tracking_ready,
+            daily_runtime=day,
         )
 
-    async def _async_update_energy_tracker(
+    async def _async_daily_runtime(
         self,
         readings: Mapping[str, RegisterReading],
         now: datetime,
-    ) -> tuple[float, float, str | None, bool]:
-        """Accumulate matched thermal and electrical energy between good samples."""
-        if self._energy_tracker is None:
-            loaded = await self._energy_store.async_load()
-            self._energy_tracker = loaded if isinstance(loaded, dict) else {}
-            self._energy_tracker.setdefault("thermal_kwh", 0.0)
-            self._energy_tracker.setdefault("electrical_kwh", 0.0)
-            self._energy_tracker.setdefault("previous_dhw_kwh", None)
-            self._energy_tracker.setdefault("previous_heating_kwh", None)
-            self._energy_tracker.setdefault("previous_power_w", None)
-            self._energy_tracker.setdefault("previous_sample_at", None)
-            self._energy_tracker.setdefault("started_at", None)
-            self._energy_tracker.setdefault("ready", False)
+        word_order: str,
+    ) -> DailyRuntime | None:
+        """Use the first valid counter pair of the local day as the baseline."""
+        runtime = readings["compressor_runtime"]
+        starts = readings["compressor_starts"]
+        if (
+            runtime.error or starts.error
+            or runtime.raw_value is None or starts.raw_value is None
+        ):
+            return None
 
-        tracker = self._energy_tracker
-        thermal_readings = (readings.get("total_thermal_dhw"), readings.get("total_thermal_heating"))
-        power_reading = readings.get("electrical_power_official")
-        values_valid = (
-            all(
-                reading is not None
-                and reading.error is None
-                and reading.value is not None
-                for reading in thermal_readings
-            )
-            and power_reading is not None
-            and power_reading.error is None
-            and power_reading.value is not None
-        )
+        if not self._runtime_loaded:
+            try:
+                stored = await self._runtime_store.async_load()
+                if isinstance(stored, dict):
+                    restored = DailyRuntime(**stored)
+                    if (
+                        isinstance(restored.since, str)
+                        and 0 <= restored.initial_hours <= restored.hours
+                        and 0 <= restored.initial_starts <= restored.starts
+                    ):
+                        self._daily_runtime = restored
+            except (TypeError, ValueError, OSError, HomeAssistantError):
+                LOGGER.warning("Could not restore NIBE daily runtime, starting a new interval")
+            self._runtime_loaded = True
 
-        if values_valid:
-            if not tracker.get("ready"):
-                tracker["started_at"] = now.isoformat()
-            dhw_now = float(thermal_readings[0].value)  # type: ignore[union-attr]
-            heating_now = float(thermal_readings[1].value)  # type: ignore[union-attr]
-            power_now = float(power_reading.value)  # type: ignore[union-attr]
-            previous_dhw = tracker.get("previous_dhw_kwh")
-            previous_heating = tracker.get("previous_heating_kwh")
-            previous_power = tracker.get("previous_power_w")
-            previous_sample = tracker.get("previous_sample_at")
-            interval_seconds: float | None = None
-            if isinstance(previous_sample, str):
-                try:
-                    interval_seconds = (
-                        now - datetime.fromisoformat(previous_sample)
-                    ).total_seconds()
-                except ValueError:
-                    interval_seconds = None
-
-            if (
-                isinstance(previous_dhw, (int, float))
-                and isinstance(previous_heating, (int, float))
-                and isinstance(previous_power, (int, float))
-                and interval_seconds is not None
-                and 0 < interval_seconds <= 120
-                and dhw_now >= float(previous_dhw)
-                and heating_now >= float(previous_heating)
-            ):
-                tracker["thermal_kwh"] = float(tracker["thermal_kwh"]) + (
-                    dhw_now
-                    - float(previous_dhw)
-                    + heating_now
-                    - float(previous_heating)
-                )
-                average_power_w = (float(previous_power) + power_now) / 2
-                tracker["electrical_kwh"] = float(tracker["electrical_kwh"]) + (
-                    average_power_w * interval_seconds / 3_600_000
-                )
-
-            tracker["previous_dhw_kwh"] = dhw_now
-            tracker["previous_heating_kwh"] = heating_now
-            tracker["previous_power_w"] = power_now
-            tracker["previous_sample_at"] = now.isoformat()
-            tracker["ready"] = True
+        previous = self._daily_runtime
+        hours = runtime.raw_value
+        count = starts.raw_value
+        if (
+            previous is None
+            or previous.since[:10] != now.date().isoformat()
+            or previous.word_order != word_order
+            or hours < previous.hours
+            or count < previous.starts
+        ):
+            day = DailyRuntime(now.isoformat(), hours, count, hours, count, word_order)
         else:
-            # Do not compare counters across an unknown interval or a failed source.
-            tracker["previous_dhw_kwh"] = None
-            tracker["previous_heating_kwh"] = None
-            tracker["previous_power_w"] = None
-            tracker["previous_sample_at"] = None
+            day = DailyRuntime(
+                previous.since, previous.initial_hours, previous.initial_starts,
+                hours, count, word_order,
+            )
 
-        state_to_save = dict(tracker)
-        self._energy_store.async_delay_save(lambda: state_to_save, delay=5)
-        return (
-            float(tracker["thermal_kwh"]),
-            float(tracker["electrical_kwh"]),
-            str(tracker["started_at"]) if tracker["started_at"] else None,
-            bool(tracker["ready"]),
-        )
+        if day != previous:
+            try:
+                await self._runtime_store.async_save(asdict(day))
+            except (OSError, HomeAssistantError):
+                LOGGER.warning("Could not persist NIBE daily runtime")
+            self._daily_runtime = day
+        return day
 
     @property
     def runtime_offset(self) -> int:
@@ -278,7 +253,9 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
         return int(self.entry.options.get(CONF_RUNTIME_OFFSET, 0))
 
     def writes_enabled(self, device: DeviceKey) -> bool:
-        """Respect the v0.5 opt-in until each device has its own setting."""
+        """ERS controls are always available. Only VVM has an access switch."""
+        if device == DeviceKey.ERS:
+            return True
         key = WRITE_OPTIONS.get(device)
         if key is None:
             return False
@@ -296,7 +273,7 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
                 f"NIBE holding register {address} requires {minimum}–{maximum}"
             )
 
-        LOGGER.info("Writing opt-in NIBE holding register %s value %s", address, value)
+        LOGGER.info("Writing NIBE holding register %s value %s", address, value)
         try:
             await self.unit.write_register(address, value)
             readback = await self.unit.read_holding_registers(address, 1)

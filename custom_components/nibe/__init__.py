@@ -10,12 +10,14 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from modbus_connection import ModbusTcpParams
 from homeassistant.components.modbus import async_get_unit
 
-from .const import CONF_RUNTIME_OFFSET, CONF_UNIT_ID, DOMAIN, PLATFORMS
+from .const import CONF_RUNTIME_OFFSET, CONF_UNIT_ID, DOMAIN, PLATFORMS, DeviceKey
 from .coordinator import NibeCoordinator
+from .registers import NUMBER_KEYS, REGISTERS_BY_KEY
 
 
 @dataclass(slots=True)
@@ -56,8 +58,37 @@ async def async_setup_entry(hass: HomeAssistant, entry: NibeConfigEntry) -> bool
         )
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _remove_retired_entities(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
+
+
+def _remove_retired_entities(hass: HomeAssistant, entry: NibeConfigEntry) -> None:
+    """Remove only our obsolete IDs, preserving moved sensors and active numbers."""
+    obsolete = {
+        ("sensor", "electrical_energy_since_setup"),
+        ("sensor", "thermal_energy_since_setup"),
+        ("sensor", "input_2166_electrical_power_official"),
+        ("sensor", "input_72_additional_heat_temperature_bt63"),
+        ("sensor", "input_1029_additional_heat_steps"),
+        ("sensor", "input_2299_energy_heat_additional_last_hour"),
+        ("sensor", "input_2301_energy_dhw_additional_last_hour"),
+        ("sensor", "holding_1043_ers_min_exhaust_temperature"),
+        ("number", "holding_1043_ers_min_exhaust_temperature"),
+        ("number", "f2050_6_runtime_offset"),
+        ("switch", "ers10_400_write_enabled"),
+    }
+    for key in NUMBER_KEYS:
+        spec = REGISTERS_BY_KEY[key]
+        if spec.device == DeviceKey.ERS:
+            obsolete.add(("sensor", f"holding_{spec.address}_{key}"))
+
+    retired = {(domain, f"{entry.entry_id}_{suffix}") for domain, suffix in obsolete}
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        domain = entity.entity_id.partition(".")[0]
+        if entity.platform == DOMAIN and (domain, entity.unique_id) in retired:
+            registry.async_remove(entity.entity_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: NibeConfigEntry) -> bool:

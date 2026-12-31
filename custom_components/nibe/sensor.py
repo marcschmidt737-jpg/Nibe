@@ -15,7 +15,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
-    ADDITIONAL_HEAT_STATES,
     VENTILATION_MODES,
     CONF_SHOW_DIAGNOSTICS,
     DEVICE_MODELS,
@@ -40,7 +39,7 @@ DEVICE_CLASSES = {
 }
 ENUM_STATES = {
     "ventilation_mode": VENTILATION_MODES,
-    "additional_heat_steps": ADDITIONAL_HEAT_STATES,
+    "dhw_diverter_qn10": ("Heizung", "Brauchwasser"),
 }
 STATE_CLASSES = {
     "measurement": SensorStateClass.MEASUREMENT,
@@ -60,16 +59,15 @@ async def async_setup_entry(
         NibeRegisterSensor(coordinator, spec)
         for spec in REGISTERS
         if (show_diagnostics or not spec.diagnostic)
-        and spec.key not in {"max_compressor_frequency_heating", "extra_dhw_active"}
+        and spec.key not in {"max_compressor_frequency_heating", "extra_dhw_active", "additional_heat_steps"}
         and not (spec.key in NUMBER_KEYS and coordinator.writes_enabled(spec.device))
     ]
     entities.append(NibeThermalEnergyLastHourSensor(coordinator))
     entities.append(NibeCurrentCopSensor(coordinator))
     entities.append(NibeHeatRecoverySensor(coordinator))
-    entities.append(NibeRuntimeSensor(coordinator, average=False))
-    entities.append(NibeRuntimeSensor(coordinator, average=True))
-    entities.append(NibeTrackedEnergySensor(coordinator, "thermal"))
-    entities.append(NibeTrackedEnergySensor(coordinator, "electrical"))
+    entities.append(NibeCorrectedRuntimeSensor(coordinator))
+    entities.append(NibeAverageRuntimeSensor(coordinator, today=False))
+    entities.append(NibeAverageRuntimeSensor(coordinator, today=True))
     entities.append(NibeLongTermCopSensor(coordinator))
     async_add_entities(entities)
 
@@ -108,55 +106,100 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
         return list(modes) if modes else None
 
 
-class NibeRuntimeSensor(NibeLocalEntity, SensorEntity):
-    """Provide corrected hours and mean minutes per compressor start."""
+def _corrected_hours(coordinator: NibeCoordinator) -> int | None:
+    """Apply the absolute local correction once, only to the lifetime reading."""
+    data = coordinator.data
+    runtime = data.readings.get("compressor_runtime") if data else None
+    if runtime is None or runtime.error or runtime.raw_value is None:
+        return None
+    return runtime.raw_value + coordinator.runtime_offset
+
+
+class NibeCorrectedRuntimeSensor(NibeLocalEntity, SensorEntity):
+    """Show corrected hours without changing the device counter."""
 
     _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = "h"
+    _attr_suggested_display_precision = 0
 
-    def __init__(self, coordinator: NibeCoordinator, *, average: bool) -> None:
+    def __init__(self, coordinator: NibeCoordinator) -> None:
         super().__init__(
-            coordinator,
-            DeviceKey.F2050,
-            "average_runtime" if average else "corrected_runtime",
-            "Durchschnittliche Laufzeit pro Verdichterstart"
-            if average else "Verdichterbetriebszeit korrigiert",
+            coordinator, DeviceKey.F2050, "corrected_runtime",
+            "Verdichterbetriebszeit korrigiert",
         )
-        self._average = average
-        self._attr_native_unit_of_measurement = "min" if average else "h"
-        self._attr_suggested_display_precision = 2 if average else 0
-        # A downward manual correction must not be interpreted as a meter reset.
-        if average:
-            self._attr_state_class = SensorStateClass.MEASUREMENT
 
     @property
     def available(self) -> bool:
-        """The average additionally needs a valid and positive start counter."""
         return super().available and self.native_value is not None
 
     @property
-    def native_value(self) -> int | float | None:
-        """Use the original device counter and one absolute correction."""
-        data = self.coordinator.data
-        if data is None:
-            return None
-        runtime = data.readings.get("compressor_runtime")
-        if runtime is None or runtime.error or runtime.value is None:
-            return None
-        hours = runtime.value + self.coordinator.runtime_offset
-        if not self._average:
-            return hours
-        starts = data.readings.get("compressor_starts")
-        if starts is None or starts.error or starts.value is None or starts.value <= 0:
-            return None
-        return round(hours * 60 / starts.value, 2)
+    def native_value(self) -> int | None:
+        return _corrected_hours(self.coordinator)
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
-        """Keep the offset visible for troubleshooting."""
-        return {
-            "correction_hours": self.coordinator.runtime_offset,
-            "source_registers": [1491, 1489] if self._average else [1491],
+        return {"correction_hours": self.coordinator.runtime_offset, "source_registers": [1491]}
+
+
+class NibeAverageRuntimeSensor(NibeLocalEntity, SensorEntity):
+    """Display mean compressor runtime per start as unbounded hours and minutes."""
+
+    _attr_icon = "mdi:timer-outline"
+
+    def __init__(self, coordinator: NibeCoordinator, *, today: bool) -> None:
+        super().__init__(
+            coordinator, DeviceKey.F2050,
+            "average_runtime_today" if today else "average_runtime",
+            "Ø Verdichterlaufzeit heute" if today else "Ø Verdichterlaufzeit",
+        )
+        self._today = today
+
+    @property
+    def _values(self) -> tuple[int, int] | None:
+        data = self.coordinator.data
+        if data is None:
+            return None
+        if self._today:
+            day = data.daily_runtime
+            return (day.elapsed_hours, day.new_starts) if day else None
+        hours = _corrected_hours(self.coordinator)
+        starts = data.readings.get("compressor_starts")
+        if hours is None or starts is None or starts.error or starts.raw_value is None:
+            return None
+        return hours, starts.raw_value
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None
+
+    @property
+    def native_value(self) -> str | None:
+        values = self._values
+        if values is None or values[1] <= 0:
+            return None
+        # Round once to the nearest minute, with half minutes rounded up.
+        hours, starts = values
+        minutes = (hours * 120 + starts) // (2 * starts)
+        whole_hours, remainder = divmod(minutes, 60)
+        return f"{whole_hours}:{remainder:02d}"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        values = self._values
+        hours, starts = values if values is not None else (None, None)
+        attrs = {
+            "source_registers": [1491, 1489],
+            "runtime_hours": hours,
+            "starts": starts,
+            "average_minutes": round(hours * 60 / starts, 2)
+            if hours is not None and starts else None,
         }
+        if self._today:
+            data = self.coordinator.data
+            attrs["tracking_since"] = data.daily_runtime.since if data and data.daily_runtime else None
+        else:
+            attrs["correction_hours"] = self.coordinator.runtime_offset
+        return attrs
 
 
 class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
@@ -384,124 +427,39 @@ class NibeHeatRecoverySensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
         }
 
 
-class NibeTrackedEnergySensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
-    """Show thermal or electrical energy accumulated since first sampling."""
+class NibeLongTermCopSensor(NibeLocalEntity, SensorEntity):
+    """Use the two complete energy counters from the same NIBE snapshot."""
 
-    _attr_has_entity_name = True
-    _attr_native_unit_of_measurement = "kWh"
-    _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL_INCREASING
-    _attr_entity_registry_visible_default = True
-
-    def __init__(self, coordinator: NibeCoordinator, kind: str) -> None:
-        super().__init__(coordinator)
-        self._kind = kind
-        if kind == "thermal":
-            self._attr_name = "Thermische Energie seit Integration"
-            self._attr_unique_id = f"{coordinator.entry.entry_id}_thermal_energy_since_setup"
-        else:
-            self._attr_name = "Elektrische Energie seit Integration"
-            self._attr_unique_id = f"{coordinator.entry.entry_id}_electrical_energy_since_setup"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{DeviceKey.VVM.value}")},
-            manufacturer="NIBE",
-            model=DEVICE_MODELS[DeviceKey.VVM],
-            name=DEVICE_NAMES[DeviceKey.VVM],
-        )
-
-    @property
-    def available(self) -> bool:
-        """Require at least one valid matched sample of the source registers."""
-        return (
-            super().available
-            and self.coordinator.data is not None
-            and self.coordinator.data.energy_tracking_ready
-        )
-
-    @property
-    def native_value(self) -> float | None:
-        """Return the persisted tracked energy total in kWh."""
-        if self.coordinator.data is None:
-            return None
-        if self._kind == "thermal":
-            return round(self.coordinator.data.thermal_energy_since_setup_kwh, 3)
-        return round(self.coordinator.data.electrical_energy_since_setup_kwh, 3)
-
-    @property
-    def extra_state_attributes(self) -> dict[str, object]:
-        """Describe the tracked period and the source registers."""
-        return {
-            "tracking_started_at": (
-                self.coordinator.data.energy_tracking_started_at
-                if self.coordinator.data is not None
-                else None
-            ),
-            "source_registers": [1575, 1577] if self._kind == "thermal" else [2166],
-            "calculation": (
-                "increase in cumulative thermal counters 1575 + 1577"
-                if self._kind == "thermal"
-                else "trapezoidal integration of electrical power register 2166"
-            ),
-            "note": "Only matched samples up to 120 seconds apart are accumulated; energy during longer gaps is excluded.",
-        }
-
-
-class NibeLongTermCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
-    """Calculate COP over the persisted, matched sampling period."""
-
-    _attr_has_entity_name = True
-    _attr_name = "COP Langzeit (seit Integration)"
-    _attr_native_unit_of_measurement = None
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_suggested_display_precision = 2
-    _attr_entity_registry_visible_default = True
 
     def __init__(self, coordinator: NibeCoordinator) -> None:
-        super().__init__(coordinator)
+        super().__init__(coordinator, DeviceKey.F2050, "long_term_cop", "COP Langzeit")
+        # Keep the existing entity ID and user customizations after the device move.
         self._attr_unique_id = f"{coordinator.entry.entry_id}_long_term_cop_since_setup"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{DeviceKey.VVM.value}")},
-            manufacturer="NIBE",
-            model=DEVICE_MODELS[DeviceKey.VVM],
-            name=DEVICE_NAMES[DeviceKey.VVM],
-        )
 
     @property
     def available(self) -> bool:
-        """Require measurable thermal and electrical energy since sampling began."""
-        data = self.coordinator.data
-        return (
-            super().available
-            and data is not None
-            and data.energy_tracking_ready
-            and data.thermal_energy_since_setup_kwh > 0
-            and data.electrical_energy_since_setup_kwh > 0
-        )
+        return super().available and self.native_value is not None
 
     @property
     def native_value(self) -> float | None:
-        """Divide matched thermal energy by integrated electrical energy."""
         data = self.coordinator.data
+        if data is None:
+            return None
+        production = data.readings.get("total_production")
+        consumption = data.readings.get("total_consumption")
         if (
-            data is None
-            or data.electrical_energy_since_setup_kwh <= 0
-            or data.thermal_energy_since_setup_kwh <= 0
+            production is None or production.error or production.value is None
+            or consumption is None or consumption.error or consumption.value is None
+            or consumption.value <= 0
         ):
             return None
-        return round(
-            data.thermal_energy_since_setup_kwh
-            / data.electrical_energy_since_setup_kwh,
-            2,
-        )
+        return round(production.value / consumption.value, 2)
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
-        """Expose the matched sampling period and calculation sources."""
-        data = self.coordinator.data
         return {
-            "calculation": "thermal energy delta (1575 + 1577) / integrated electrical energy (2166)",
-            "tracking_started_at": data.energy_tracking_started_at if data else None,
-            "source_registers": {"thermal_total_dhw": 1575, "thermal_total_heating": 1577, "electrical_power": 2166},
-            "electrical_integration": "trapezoidal; only samples no more than 120 seconds apart are included",
-            "note": "The result starts with the first valid HA sample and excludes long sampling gaps. It is not a lifetime COP before tracking began.",
+            "source_registers": {"production": 3821, "consumption": 3823},
+            "calculation": "Gesamtproduktion / Gesamtverbrauch",
         }

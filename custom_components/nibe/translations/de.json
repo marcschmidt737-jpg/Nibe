@@ -22,14 +22,39 @@
     "step": {
       "init": {
         "title": "NIBE-Optionen",
+        "menu_options": {
+          "settings": "Einstellungen",
+          "runtime": "Korrektur Verdichterbetriebszeit"
+        }
+      },
+      "settings": {
+        "title": "NIBE-Optionen",
         "data": {
           "show_diagnostics": "Diagnose-Register anzeigen",
           "word_order": "32-Bit-Wortreihenfolge",
-          "vvm_write_enabled": "VVM S320 – Schreiben und Lesen",
-          "ers_write_enabled": "ERS10-400 – Schreiben und Lesen"
+          "vvm_write_enabled": "VVM S320 – Schreiben und Lesen"
         },
-        "description": "Ohne Freigabe liest die Integration nur. Die Schalter auf den Geräteseiten ändern dieselben Einstellungen."
+        "description": "Die Schreibfreigabe gilt nur für die VVM S320. Die ERS10-400 ist immer zum Lesen und Schreiben freigeschaltet."
+      },
+      "runtime": {
+        "title": "Verdichterbetriebszeit korrigieren",
+        "description": "Aktuell sind {current} h hinterlegt. Gib die insgesamt fehlenden Stunden ein. Mit 0 entfernst du die Korrektur.",
+        "data": {
+          "hours": "Fehlende Stunden insgesamt"
+        },
+        "submit": "OK"
+      },
+      "confirm_runtime": {
+        "title": "Korrektur bestätigen",
+        "description": "Soll die Korrektur von **{hours} h** wirklich gespeichert werden? Sie ersetzt den bisherigen Zuschlag in Home Assistant. Der Zähler der Wärmepumpe bleibt unverändert.",
+        "menu_options": {
+          "apply_runtime": "Ja",
+          "cancel_runtime": "Abbrechen"
+        }
       }
+    },
+    "error": {
+      "invalid_hours": "Bitte gib ganze Stunden zwischen 0 und 1.000.000 ein."
     }
   }
 }

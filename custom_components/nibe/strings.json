@@ -22,14 +22,39 @@
     "step": {
       "init": {
         "title": "NIBE options",
+        "menu_options": {
+          "settings": "Settings",
+          "runtime": "Compressor runtime correction"
+        }
+      },
+      "settings": {
+        "title": "NIBE options",
         "data": {
           "show_diagnostics": "Show diagnostic register sensors",
           "word_order": "32-bit word order",
-          "vvm_write_enabled": "VVM S320 – Read and write",
-          "ers_write_enabled": "ERS10-400 – Read and write"
+          "vvm_write_enabled": "VVM S320 – Read and write"
         },
-        "description": "Leave each device unchecked for read-only access. The switches on the device pages use these same settings."
+        "description": "Write access here applies only to the VVM S320. ERS10-400 controls are always enabled."
+      },
+      "runtime": {
+        "title": "Correct compressor runtime",
+        "description": "The current correction is {current} h. Enter the total missing hours. Enter 0 to clear the correction.",
+        "data": {
+          "hours": "Total missing hours"
+        },
+        "submit": "OK"
+      },
+      "confirm_runtime": {
+        "title": "Confirm correction",
+        "description": "Save a correction of **{hours} h**? This replaces the previous adjustment in Home Assistant. The heat pump counter stays unchanged.",
+        "menu_options": {
+          "apply_runtime": "Yes",
+          "cancel_runtime": "Cancel"
+        }
       }
+    },
+    "error": {
+      "invalid_hours": "Enter a whole number of hours between 0 and 1,000,000."
     }
   }
 }

@@ -9,11 +9,13 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.selector import NumberSelector, NumberSelectorConfig, NumberSelectorMode
 from modbus_connection import ModbusError, ModbusTcpParams
 
 from .const import (
     CONF_ENABLE_VERIFIED_CONTROLS,
     CONF_ERS_WRITES,
+    CONF_RUNTIME_OFFSET,
     CONF_SHOW_DIAGNOSTICS,
     CONF_UNIT_ID,
     CONF_VVM_WRITES,
@@ -22,6 +24,7 @@ from .const import (
     DEFAULT_PORT,
     DEFAULT_UNIT_ID,
     DOMAIN,
+    MAX_RUNTIME_OFFSET,
 )
 
 
@@ -91,16 +94,22 @@ class NibeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class NibeOptionsFlow(config_entries.OptionsFlow):
-    """Configure diagnostics, per-device write access and 32-bit word order."""
+    """Keep calibration separate from connection and permission settings."""
 
-    async def async_step_init(
-        self, user_input: dict[str, object] | None = None
-    ) -> FlowResult:
-        """Save local display and decoding options."""
+    _pending_hours: int | None = None
+
+    async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
+        """Choose an independent options workflow."""
+        return self.async_show_menu(
+            step_id="init", menu_options=["settings", "runtime"]
+        )
+
+    async def async_step_settings(self, user_input: dict | None = None) -> FlowResult:
+        """Change only the VVM permission, diagnostics and word order."""
         if user_input is not None:
-            # Keep the local runtime correction when editing the device flags.
             options = {**self.config_entry.options, **user_input}
             options.pop(CONF_ENABLE_VERIFIED_CONTROLS, None)
+            options.pop(CONF_ERS_WRITES, None)
             return self.async_create_entry(title="", data=options)
 
         current = {**DEFAULT_OPTIONS, **self.config_entry.options}
@@ -108,19 +117,66 @@ class NibeOptionsFlow(config_entries.OptionsFlow):
         schema = vol.Schema(
             {
                 vol.Required(
-                    CONF_SHOW_DIAGNOSTICS,
-                    default=current[CONF_SHOW_DIAGNOSTICS],
+                    CONF_SHOW_DIAGNOSTICS, default=current[CONF_SHOW_DIAGNOSTICS]
                 ): bool,
                 vol.Required(
-                    CONF_VVM_WRITES, default=current.get(CONF_VVM_WRITES, legacy),
+                    CONF_VVM_WRITES, default=current.get(CONF_VVM_WRITES, legacy)
                 ): bool,
                 vol.Required(
-                    CONF_ERS_WRITES, default=current.get(CONF_ERS_WRITES, legacy),
-                ): bool,
-                vol.Required(
-                    CONF_WORD_ORDER,
-                    default=current[CONF_WORD_ORDER],
+                    CONF_WORD_ORDER, default=current[CONF_WORD_ORDER]
                 ): vol.In(["big", "little"]),
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="settings", data_schema=schema)
+
+    async def async_step_runtime(self, user_input: dict | None = None) -> FlowResult:
+        """Collect a temporary value in a blank input, never a saved default."""
+        self._pending_hours = None
+        errors = {}
+        if user_input is not None:
+            hours = user_input["hours"]
+            if 0 <= hours <= MAX_RUNTIME_OFFSET and int(hours) == hours:
+                self._pending_hours = int(hours)
+                return await self.async_step_confirm_runtime()
+            errors["hours"] = "invalid_hours"
+
+        return self.async_show_form(
+            step_id="runtime",
+            data_schema=vol.Schema({
+                vol.Required("hours"): NumberSelector(
+                    NumberSelectorConfig(
+                        min=0, max=MAX_RUNTIME_OFFSET, step=1,
+                        mode=NumberSelectorMode.BOX, unit_of_measurement="h",
+                    )
+                )
+            }),
+            description_placeholders={
+                "current": str(self.config_entry.options.get(CONF_RUNTIME_OFFSET, 0))
+            },
+            errors=errors,
+            last_step=False,
+        )
+
+    async def async_step_confirm_runtime(self, user_input: dict | None = None) -> FlowResult:
+        """Show the exact hours before updating local options."""
+        if self._pending_hours is None:
+            return await self.async_step_runtime()
+        return self.async_show_menu(
+            step_id="confirm_runtime",
+            description_placeholders={"hours": str(self._pending_hours)},
+            menu_options=["apply_runtime", "cancel_runtime"],
+        )
+
+    async def async_step_apply_runtime(self, user_input: dict | None = None) -> FlowResult:
+        """Replace the stored offset only after explicit confirmation."""
+        hours, self._pending_hours = self._pending_hours, None
+        if hours is None:
+            return await self.async_step_runtime()
+        return self.async_create_entry(
+            title="", data={**self.config_entry.options, CONF_RUNTIME_OFFSET: hours}
+        )
+
+    async def async_step_cancel_runtime(self, user_input: dict | None = None) -> FlowResult:
+        """Discard the draft without changing any option."""
+        self._pending_hours = None
+        return await self.async_step_runtime()

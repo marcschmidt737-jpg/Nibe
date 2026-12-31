@@ -23,7 +23,7 @@ async def async_setup_entry(
     """Keep operating states visible even with diagnostic sensors hidden."""
     coordinator: NibeCoordinator = entry.runtime_data.coordinator
     async_add_entities([
-        NibeStateSensor(coordinator, "max_compressor_frequency_heating", (1,)),
+        NibeCompressorStatus(coordinator),
         NibeStateSensor(coordinator, "extra_dhw_active", (1,)),
         NibeStateSensor(
             coordinator, "additional_heat_steps", (1, 2),
@@ -35,6 +35,46 @@ async def async_setup_entry(
         ),
         NibeFilterAlarm(coordinator),
     ])
+
+
+class NibeCompressorStatus(NibeEntity, BinarySensorEntity):
+    """Keep the original I141 Hz scaling and resolve ambiguous codes with I1803."""
+
+    def __init__(self, coordinator: NibeCoordinator) -> None:
+        super().__init__(coordinator, REGISTERS_BY_KEY["max_compressor_frequency_heating"])
+
+    @property
+    def _status(self) -> tuple[bool | None, int | None]:
+        reading = self.reading
+        # decode_words already applied the original u16 / 100 conversion.
+        if reading and not reading.error:
+            if reading.value in (0, 1):
+                return reading.value == 1, 141
+            if reading.raw_value == 1:
+                return True, 141
+        data = self.coordinator.data
+        actual = data.readings.get("compressor_frequency") if data else None
+        if actual and not actual.error and actual.value is not None and actual.value >= 0:
+            return actual.value > 0, 1803
+        return None, None
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.last_update_success and self._status[0] is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        return self._status[0]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        state, source = self._status
+        return {
+            **super().extra_state_attributes,
+            "status_register": source,
+            "status_code": int(state) if state is not None else None,
+            "status_text": ("An" if state else "Aus") if state is not None else None,
+        }
 
 
 class NibeStateSensor(NibeEntity, BinarySensorEntity):
@@ -57,14 +97,12 @@ class NibeStateSensor(NibeEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        """I141 used to display raw 100 as 1 Hz. Also retain raw 1 support."""
+        """Only explicit active codes imply an active state."""
         reading = self.reading
         if reading is None or reading.error or reading.value is None:
             return None
         if reading.value == 0:
             return False
-        if self.spec.key == "max_compressor_frequency_heating" and reading.raw_value == 1:
-            return True
         return True if reading.value in self._active_codes else None
 
 

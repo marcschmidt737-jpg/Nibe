@@ -26,7 +26,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Always show local access switches, even in read-only mode."""
+    """Only the VVM has a configurable write permission."""
     coordinator: NibeCoordinator = entry.runtime_data.coordinator
     entities: list[SwitchEntity] = [
         NibeWritePermission(coordinator, device) for device in WRITE_OPTIONS

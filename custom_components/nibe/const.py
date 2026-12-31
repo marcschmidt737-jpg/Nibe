@@ -16,7 +16,6 @@ CONF_ERS_WRITES = "ers_write_enabled"
 CONF_RUNTIME_OFFSET = "compressor_runtime_offset_hours"
 MAX_RUNTIME_OFFSET = 1_000_000
 VENTILATION_MODES = ("Normal", "Stufe 1", "Stufe 2", "Stufe 3", "Stufe 4")
-ADDITIONAL_HEAT_STATES = ("Aus", "Stufe 1", "Stufe 2")
 
 DEFAULT_PORT = 502
 DEFAULT_UNIT_ID = 1
@@ -53,7 +52,6 @@ class DeviceKey(StrEnum):
 
 WRITE_OPTIONS = {
     DeviceKey.VVM: CONF_VVM_WRITES,
-    DeviceKey.ERS: CONF_ERS_WRITES,
 }
 
 DEVICE_NAMES = {

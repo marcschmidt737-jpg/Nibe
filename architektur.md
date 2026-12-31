@@ -1,4 +1,4 @@
-# Architektur der NIBE-Integration v0.6.0
+# Architektur der NIBE-Integration v0.7.0
 
 ## Verbindung und Geräte
 
@@ -21,7 +21,7 @@ Jeder Eintrag enthält einen Coordinator in `runtime_data`. Die Plattformen teil
 
 ## Leseplan und Fehlerverhalten
 
-1. Die Liste `REGISTERS` definiert 80 aktive Quellen. Die [vollständige Matrix](registermatrix.csv) dient als Nachweis. Sie wird zur Laufzeit nicht geladen.
+1. Die Liste `REGISTERS` definiert 75 aktive Quellen. Die [vollständige Matrix](registermatrix.csv) dient als Nachweis. Sie wird zur Laufzeit nicht geladen.
 2. Der Leseplan sortiert nach Registertyp und Adresse. Benachbarte Wörter bilden Blöcke von höchstens 120 Wörtern. Zwischenräume werden übersprungen. 32-Bit-Werte belegen zwei Wörter.
 3. Der Coordinator liest alle 30 Sekunden. Er erhält die Rohwörter, bildet den vorzeichenrichtigen Zahlenwert und wendet erst dann den Divisor an. Bei 8-Bit-Werten zählt das niedrige Byte. Bei 32-Bit-Werten ist das niedrigere Wort zuerst die bestätigte Voreinstellung. [Hinweise zum Abfrageintervall](https://contributors.home-assistant.io/core/quality-scale/appropriate-polling/)
 4. Falsche Blocklängen und Übertragungsfehler betreffen den jeweiligen Block. Bekannte ungültige Rohwerte sperren die einzelne Quelle. Wenn kein Block erfolgreich ist, meldet der Coordinator `UpdateFailed`. Die nächste Abfrage nutzt wieder die gemeinsame Modbus-Unit.
@@ -33,14 +33,16 @@ Jeder Eintrag enthält einen Coordinator in `runtime_data`. Die Plattformen teil
 | --- | --- |
 | `show_diagnostics` | Aktiv. Zeigt zusätzliche Rohwerte und lesbare Einstellungen. |
 | `word_order` | `little`. Betrifft nur die Reihenfolge der zwei Wörter eines 32-Bit-Werts. |
-| `vvm_write_enabled`, `ers_write_enabled` | Jeweils aus bei Neueinrichtung. Die Schalter „Schreiben und Lesen“ auf den Geräteseiten und die Checkboxen im Optionsdialog verwenden dieselben Werte. |
+| `vvm_write_enabled` | Bei neuen Einträgen aus. VVM-Schalter und Checkbox im Optionsdialog ändern dieselbe Einstellung. Die ERS10-400 hat keine umschaltbare Freigabe. |
 | `compressor_runtime_offset_hours` | 0 h. Die Eingabe akzeptiert ganze Stunden von 0 bis 1.000.000. Der Betrag wird pro Eintrag gespeichert und nur in Home Assistant verrechnet. |
 
-Für jedes noch nicht gesetzte Geräteflag gilt beim Update die bisherige Option `enable_verified_controls`. Der Optionsdialog überführt beide Werte in die neuen Felder und bewahrt die Stundenkorrektur. Änderungen an Freigaben, Diagnosen oder Wortreihenfolge laden die Plattformen neu. Eine reine Änderung der Stundenkorrektur benachrichtigt die Entitäten sofort ohne erneutes Lesen. Die Korrektur und die Zugriffsschalter lassen sich nach erfolgreicher Einrichtung auch bei einer unterbrochenen Verbindung bearbeiten.
+Die VVM übernimmt eine ältere globale Freigabe, solange kein gerätespezifischer Wert gesetzt ist. Die frühere ERS-Option bleibt wirkungslos. Änderungen an VVM-Freigabe, Diagnose oder Wortreihenfolge laden die Plattformen neu. Eine reine Korrektur benachrichtigt die Entitäten sofort ohne erneutes Lesen.
+
+Die Integration verwendet den [Optionsdialog von Home Assistant](https://contributors.home-assistant.io/core/integrations/options-flow/). Im Zweig „Korrektur Verdichterbetriebszeit“ startet das Stundenfeld leer. OK legt den Entwurf nur im laufenden Dialog ab. „Ja“ übernimmt den absoluten Wert in die aktuellen Optionen. „Abbrechen“ verwirft den Entwurf und öffnet ein leeres Feld. Eine bestehende Korrektur bleibt bei Installation oder Abbruch erhalten.
 
 ## Zulässige Schreibbefehle
 
-Die Gerätefreigabe bestimmt, welche Steuerelemente geladen werden. Die einzige Schreibmethode ordnet bei jedem Aufruf die Holding-Adresse dem Gerät zu und prüft dessen aktuelle Freigabe und die ganzzahligen Grenzen erneut. Das verhindert auch Schreibzugriffe über ein altes Bedienelement nach Entzug der Freigabe. Die F2050-6 hat keinen Modbus-Schreibzugriff.
+Die VVM-Freigabe bestimmt, ob ihre Bedienelemente geladen werden. Die ERS bietet ihre zwölf freigegebenen Register immer zur Bedienung an. Die zentrale Schreibmethode prüft vor jedem Befehl Adresse, Geräteberechtigung und ganzzahlige Grenzen. Die F2050-6 hat keinen Modbus-Schreibzugriff.
 
 | Gerät | Holding-Register | Zulässige Werte |
 | --- | --- | --- |
@@ -51,7 +53,6 @@ Die Gerätefreigabe bestimmt, welche Steuerelemente geladen werden. Die einzige 
 | ERS10-400 | 119 Filterintervall | 1–24 Monate |
 | ERS10-400 | 1021–1024 und 1038–1041 | 0–100 % für Stufe 4 bis 1 in absteigender Reihenfolge |
 | ERS10-400 | 1025 und 1042 | 1–100 % für Normalbetrieb |
-| ERS10-400 | 1043 Minimale Fortlufttemperatur | 0–10 °C |
 
 Ein Bedienvorgang schreibt ein einzelnes Register. Nach dem Schreiben liest die Integration genau diese Adresse zurück und fordert bei Übereinstimmung eine Aktualisierung an. Ein Fehler oder eine Abweichung führt zu einer Fehlermeldung. Die Integration wiederholt die Aktion nicht. Der Regler kann den Wert trotz Fehler bereits übernommen haben. Vor einem weiteren Tastendruck ist der Zustand am Gerät zu prüfen. Einrichtung, Polling, Neustart und Änderung einer Freigabe senden keine Schreibbefehle.
 
@@ -59,6 +60,8 @@ Ein Bedienvorgang schreibt ein einzelnes Register. Nach dem Schreiben liest die 
 
 - Die bestehende Verdichterbetriebszeit bleibt unangetastet. Die Korrektur addiert den gespeicherten Betrag genau einmal zur Anzeige. Die korrigierte Entität vermeidet die Zählerklasse `total_increasing`, da eine manuelle Verringerung sonst als Zählerneustart erscheinen könnte.
 - Die F2050-6 zeigt vorhandene Energiezähler I3821 und I3823 direkt in kWh. Beide verwenden `total_increasing`. Für den aktuellen COP bleiben I1806 und I2305 maßgeblich.
-- Der Langzeit-COP seit Integrationsbeginn verwendet den eintragsbezogenen Speicher `nibe_<entry_id>_energy_tracking`. Der Coordinator berücksichtigt dieselben gültigen Intervalle für die Änderungen von I1575 und I1577 und die trapezförmige Integration von I2166. Bei Lücken über 120 Sekunden, fehlenden Quellen oder Rücksprüngen wird das Intervall übersprungen.
+- „COP Langzeit“ auf der F2050-6 nutzt I3821 ÷ I3823 aus einer gemeinsamen Abfrage. Der Verbrauch muss positiv sein. Das alte Verfahren über I2166 und die beiden lokalen Energiezähler entfällt. Alte Daten im Energieverlaufsspeicher werden nicht weiter ausgewertet.
+- `nibe_<entry_id>_daily_runtime` speichert den Tagesbeginn sowie die letzten gültigen Stunden und Starts. Erste gültige Messung, lokaler Tageswechsel, Wortwechsel oder Zählerrückgang setzen den Bezugspunkt. Es wird nur bei Änderung gespeichert. Ein fehlender Messwert lässt den gespeicherten Stand unberührt. Die Korrektur gilt ausschließlich für die Gesamtbetriebszeit und deren Mittelwert. Beide Mittelwerte zeigen `h:mm` und bieten `average_minutes` für Automationen an.
+- Bei der Einrichtung werden ausschließlich veraltete Entitäten dieses Eintrags anhand von Plattform und eindeutiger ID aus der Registry entfernt. Verschobene Energiezähler und der Langzeit-COP behalten ihre IDs. Die ehemaligen ERS-Diagnosekopien werden entfernt, die Eingabeentitäten derselben Register bleiben erhalten.
 - Die ERS berechnet den Temperaturwirkungsgrad aus I42, I19 und I107. Der Filteralarm wertet die gemeinsamen Alarmnummern I1975 und I1976 aus. Details zu fehlenden Werten und den Quellen stehen in der [Registerübersicht](registeruebersicht.md).
 - Ein Generic Thermostat bleibt zurückgestellt, bis die Temperaturquelle und ein geeigneter Heizausgang bestätigt sind. Die [Prüfliste](KNOWN_ISSUES.md) dokumentiert den Stand der Geräteprüfung.
