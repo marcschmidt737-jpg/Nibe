@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from modbus_connection import ModbusTcpParams
 from homeassistant.components.modbus import async_get_unit
 
-from .const import CONF_UNIT_ID, DOMAIN, PLATFORMS
+from .const import CONF_RUNTIME_OFFSET, CONF_UNIT_ID, DOMAIN, PLATFORMS
 from .coordinator import NibeCoordinator
 
 
@@ -23,6 +23,7 @@ class NibeRuntimeData:
     """Objects owned by one NIBE config entry."""
 
     coordinator: NibeCoordinator
+    setup_options: dict[str, object]
 
 
 type NibeConfigEntry = ConfigEntry[NibeRuntimeData]
@@ -40,7 +41,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NibeConfigEntry) -> bool
         entry.data[CONF_UNIT_ID],
     )
     coordinator = NibeCoordinator(hass, entry, unit)
-    entry.runtime_data = NibeRuntimeData(coordinator)
+    entry.runtime_data = NibeRuntimeData(coordinator, _setup_options(entry))
     try:
         await coordinator.async_config_entry_first_refresh()
     except UpdateFailed as err:
@@ -64,8 +65,16 @@ async def async_unload_entry(hass: HomeAssistant, entry: NibeConfigEntry) -> boo
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
+def _setup_options(entry: NibeConfigEntry) -> dict[str, object]:
+    """Only platform configuration changes require a reload."""
+    return {key: val for key, val in entry.options.items() if key != CONF_RUNTIME_OFFSET}
+
+
 async def _async_update_listener(
     hass: HomeAssistant, entry: NibeConfigEntry
 ) -> None:
-    """Reload when options change."""
-    await hass.config_entries.async_reload(entry.entry_id)
+    """Apply local hour corrections without reconnecting or reading Modbus."""
+    if _setup_options(entry) != entry.runtime_data.setup_options:
+        await hass.config_entries.async_reload(entry.entry_id)
+    else:
+        entry.runtime_data.coordinator.async_update_listeners()

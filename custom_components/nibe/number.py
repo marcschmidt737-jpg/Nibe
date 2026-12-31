@@ -1,4 +1,4 @@
-"""Opt-in NIBE numeric holding-register controls."""
+"""Local compressor adjustment and opt-in NIBE register settings."""
 
 from __future__ import annotations
 
@@ -9,26 +9,10 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CONF_ENABLE_VERIFIED_CONTROLS
-from .coordinator import NibeCoordinator
-from .entity import NibeEntity
-from .registers import REGISTERS_BY_KEY, RegisterSpec
-
-NUMBER_SPECS = {
-    "filter_change_interval": (1.0, 24.0, "months"),
-    "extra_dhw_minutes": (30.0, 120.0, "min"),
-    "ers_exhaust_stage_4": (0.0, 100.0, "%"),
-    "ers_exhaust_stage_3": (0.0, 100.0, "%"),
-    "ers_exhaust_stage_2": (0.0, 100.0, "%"),
-    "ers_exhaust_stage_1": (0.0, 100.0, "%"),
-    "ers_exhaust_stage_normal": (1.0, 100.0, "%"),
-    "ers_supply_stage_4": (0.0, 100.0, "%"),
-    "ers_supply_stage_3": (0.0, 100.0, "%"),
-    "ers_supply_stage_2": (0.0, 100.0, "%"),
-    "ers_supply_stage_1": (0.0, 100.0, "%"),
-    "ers_supply_stage_normal": (1.0, 100.0, "%"),
-    "ers_min_exhaust_temperature": (0.0, 10.0, "°C"),
-}
+from .const import CONF_RUNTIME_OFFSET, MAX_RUNTIME_OFFSET, DeviceKey
+from .coordinator import CONTROL_WRITE_RANGES, NibeCoordinator
+from .entity import NibeEntity, NibeLocalEntity
+from .registers import NUMBER_KEYS, REGISTERS_BY_KEY, RegisterSpec
 
 
 async def async_setup_entry(
@@ -36,14 +20,51 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up range-limited number controls only when writes are enabled."""
-    if not entry.options.get(CONF_ENABLE_VERIFIED_CONTROLS, False):
-        return
+    """Expose the local offset and only the permitted controller settings."""
     coordinator: NibeCoordinator = entry.runtime_data.coordinator
-    async_add_entities(
-        NibeRegisterNumber(coordinator, REGISTERS_BY_KEY[key], *settings)
-        for key, settings in NUMBER_SPECS.items()
-    )
+    entities: list[NumberEntity] = [NibeRuntimeOffset(coordinator)]
+    for key in NUMBER_KEYS:
+        spec = REGISTERS_BY_KEY[key]
+        if coordinator.writes_enabled(spec.device):
+            entities.append(NibeRegisterNumber(coordinator, spec))
+    async_add_entities(entities)
+
+
+class NibeRuntimeOffset(NibeLocalEntity, NumberEntity):
+    """Persist an absolute hour offset without writing a device register."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_mode = NumberMode.BOX
+    _attr_native_min_value = 0
+    _attr_native_max_value = MAX_RUNTIME_OFFSET
+    _attr_native_step = 1
+    _attr_native_unit_of_measurement = "h"
+    _attr_icon = "mdi:timer-plus-outline"
+
+    def __init__(self, coordinator: NibeCoordinator) -> None:
+        super().__init__(
+            coordinator, DeviceKey.F2050, "runtime_offset", "Korrektur Verdichterbetriebszeit"
+        )
+
+    @property
+    def available(self) -> bool:
+        """Local configuration does not depend on Modbus connectivity."""
+        return True
+
+    @property
+    def native_value(self) -> int:
+        """Show the current correction, including after reload."""
+        return self.coordinator.runtime_offset
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Replace the offset so replaying the same input is idempotent."""
+        if not 0 <= value <= MAX_RUNTIME_OFFSET or value != int(value):
+            raise HomeAssistantError("Enter a non-negative whole number of hours")
+        entry = self.coordinator.entry
+        self.hass.config_entries.async_update_entry(
+            entry, options={**entry.options, CONF_RUNTIME_OFFSET: int(value)}
+        )
+        self.async_write_ha_state()
 
 
 class NibeRegisterNumber(NibeEntity, NumberEntity):
@@ -54,20 +75,10 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
     _attr_native_step = 1.0
     _attr_suggested_display_precision = 0
 
-    def __init__(
-        self,
-        coordinator: NibeCoordinator,
-        spec: RegisterSpec,
-        minimum: float,
-        maximum: float,
-        unit: str,
-    ) -> None:
+    def __init__(self, coordinator: NibeCoordinator, spec: RegisterSpec) -> None:
         super().__init__(coordinator, spec)
-        self._attr_native_min_value = minimum
-        self._attr_native_max_value = maximum
-        self._attr_native_unit_of_measurement = None if unit == "months" else unit
-        if unit == "months":
-            self._attr_name = "Filterwechsel-Erinnerungsintervall (Monate)"
+        self._attr_native_min_value, self._attr_native_max_value = CONTROL_WRITE_RANGES[spec.address]
+        self._attr_native_unit_of_measurement = spec.unit
 
     @property
     def native_value(self) -> float | None:

@@ -1,124 +1,91 @@
-# NIBE Registermatrix – Recherche, Auswahl und Praxisstand v0.5.0
+# NIBE-Registerübersicht für v0.6.0
 
-Quelle: `modbus_addresses_all_20261230-06920625175027-1.csv` mit 893 Originalzeilen plus einem offiziell dokumentierten ergänzenden Register 2166. Die CSV-Datei neben diesem Dokument enthält jetzt 894 Matrixzeilen.
+## Herkunft und Leseschlüssel
 
-## Datenbestand
+Die [Matrix](registermatrix.csv) enthält die 893 Datensätze des Anlagenexports in dessen Reihenfolge. Das ergänzte Register I2166 folgt am Ende. Von 894 Einträgen sind 352 Input- und 542 Holding-Register. Die Integration liest 80 davon, aufgeteilt auf 53 Input- und 27 Holding-Register.
 
-- 352 Input Register; als lesbar klassifiziert (davon 1 offizieller Zusatzregistereintrag 2166 außerhalb des bereitgestellten Exports).
-- 542 Holding Register; als lesbar klassifiziert. Holding-Register sind nicht automatisch schreibbar. Register 56 ist NIBE-dokumentiert; weitere ausdrücklich angeforderte Steuerungen sind nur hinter der Opt-in-Option und mit festen Wertebereichen verfügbar.
-- Rohspalten aus dem Originalexport bleiben in der Matrix erhalten. `u8/u16/u32/s8/s16/s32` sind Rohdatentypen; 32-Bit-Wortreihenfolge steht nicht in der CSV. `—` ist beim Datentyp in 5 Zeilen nicht spezifiziert.
-- Die Zuordnung EB101/EP14→F2050-6 und ERS1/AZ30→ERS10-400 ist vom Nutzer bestätigt. Weitere Basisregister sind dem VVM S320/geteilten Regler vorläufig zugeordnet, wo die CSV keine genauere physische Zuordnung ausweist.
+**I** kennzeichnet Input-Register (FC04), **H** Holding-Register (FC03). Adressen sind Modbus-Adressen ohne zusätzlichen Versatz. Zeilennummern dienen nur der Orientierung. So stehen Gesamtproduktion und Gesamtverbrauch im Original mit Kopfzeile in den Zeilen 837 und 838. Die Originalspalten bleiben auch bei abweichenden Beschreibungen in anderen Firmwareständen erhalten.
 
-## Zuordnung und Kategorien
+Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F2050-6 und ERS 1/AZ30 für die ERS10-400. Die VVM S320 stellt auch gemeinsame Anlagenwerte bereit. Die Zuordnung zur Gerätekarte beschreibt allein die Anzeige in Home Assistant.
 
-- `EB101`/`EP14` → F2050-6, vom Nutzer bestätigt.
-- `ERS 1`/`AZ30` → ERS10-400, vom Nutzer bestätigt. Register für AZ31–AZ33 gehören nicht zur bestätigten ERS1-Auswahl.
-- Übrige Basisregister → VVM S320/geteilter Regler; tatsächliche Geräteverantwortung kann geteilt sein.
-- Alle 894 Matrixzeilen sind nach Funktionsbegriffen kategorisiert. Register werden mit `(Registertyp, Adresse)` identifiziert; gleiche Zahlen in Input und Holding Bereichen bleiben getrennte Zeilen. Kühlung, weitere Heizkreise/Zonen, Pool und nicht vorhandenes Zubehör sind nach Projektumfang ausgeschlossen, sofern erkennbar.
+- `confirmed` steht für eine bestätigte Ablesung, Codierung oder dokumentierte Quelle. 39 aktive Register tragen diesen Status.
+- `probable` kennzeichnet 26 plausible Zuordnungen mit offenen Praxisfragen. Bei 15 weiteren aktiven Quellen ist die Bedeutung oder die installierte Variante noch offen (`unknown`).
+- `excluded` kennzeichnet ausgeschlossene oder entfernte Quellen. Eine Lesebestätigung gibt keine Schreibrechte. Nur die in der [Architektur](architektur.md) aufgeführten Holding-Register haben Bedienelemente.
 
-## Relevante Registerkandidaten (Auszug)
+## VVM S320
 
-| Register | Adresse | Typ | Faktor | Einheit | Rohdatentyp |
-|---|---:|---|---:|---|---|
-| Aktuelle Außenlufttemperatur (BT1) | 1 | INPUT_REGISTER | 10 | °C | s16 |
-| Roomsensor 1-1 | 26 | INPUT_REGISTER | 10 | °C | s16 |
-| Mittlere Temperatur (BT1) | 37 | INPUT_REGISTER | 10 | °C | s16 |
-| Zusatzheizung (BT63) | 72 | INPUT_REGISTER | 10 | °C | s16 |
-| Vorlauf (BT2) | 5 | INPUT_REGISTER | 10 | °C | s16 |
-| Rücklauf (BT3) | 7 | INPUT_REGISTER | 10 | °C | s16 |
-| Gradminuten | 11 | HOLDING_REGISTER | 10 | GM | s32 |
-| Heizkurve Klimatisierungssystem 1 | 26 | HOLDING_REGISTER | 1 | — | s8 |
-| Verschieb. Heizkurve Klimatisierungssystem 1 | 30 | HOLDING_REGISTER | 1 | — | s8 |
-| Brauchwasserstellung | 56 | HOLDING_REGISTER | 1 | — | s8 |
-| Ventilationsmodus | 104 | HOLDING_REGISTER | 1 | — | u8 |
-| Verdichterstatus gemäß Live-Test | 141 | INPUT_REGISTER | 1 | — | u16 |
-| Dimensionierte Außenlufttemperatur | 140 | HOLDING_REGISTER | 10 | °C | s16 |
-| Delta-T für NAT | 141 | HOLDING_REGISTER | 10 | °C | s16 |
-| Niederdruck-Taupunkttemperatur (EB101 BP8 dew) | 550 | INPUT_REGISTER | 10 | °C | s16 |
-| Hochdruck-Taupunkttemperatur (EB101 BP9 dew; v0.4.0 entfernt) | 551 | INPUT_REGISTER | 10 | °C | s16 |
-| Ventilator U/min (EB101-EP14) | 557 | INPUT_REGISTER | 1 | rpm | u16 |
-| Druckgeber, Kondensator (EB101-BP4) | 1801 | INPUT_REGISTER | 10 | bar | s16 |
-| Niederdruck (EB101-BP8), CSV-Bezeichnung (v0.4.0 entfernt) | 1802 | INPUT_REGISTER | 10 | bar | s16 |
-| Kondensatorfühler, Vorlauf (EB101-BT12) | 1478 | INPUT_REGISTER | 10 | °C | s16 |
-| Heißgas (EB101-BT14) | 1479 | INPUT_REGISTER | 10 | °C | s16 |
-| Verdichter, Anzahl Starts (EB101-EP14) | 1489 | INPUT_REGISTER | 1 | — | u32 |
-| Aktuelle Verdichterfrequenz (EB101) | 1803 | INPUT_REGISTER | 10 | Hz | s16 |
-| Leistung (EB101-EP14) | 1806 | INPUT_REGISTER | 1 | kW | u8 |
-| Enteisung (EB101) | 1805 | INPUT_REGISTER | 1 | — | u8 |
-| Umschaltventil Brauchwasser (QN10) | 2196 | INPUT_REGISTER | 1 | — | u8 |
-| Energieprotokoll – erzeugte Energie Heizung letzte Stunde | 2283 | INPUT_REGISTER | 100 | kWh | u32 |
-| Energieprotokoll – verbrauchte Energie Heizung letzte Stunde | 2291 | INPUT_REGISTER | 100 | kWh | u32 |
-| Energieprotokoll – tatsächlicher Energieverbrauch | 2305 | INPUT_REGISTER | 100 | kW | u32 |
-| Energieprotokoll – tatsächlicher Energieverbrauch, Komponenten | 2408 | INPUT_REGISTER | 100 | kW | u32 |
-| Zusatzheizung, Gesamtbetriebszeit | 1025 | INPUT_REGISTER | 10 | h | s32 |
-| Zusatzheizung, Stufen/Rohwert | 1029 | INPUT_REGISTER | 1 | — | u8 |
-| Erzeugte Energie Warmwasser gesamt | 1575 | INPUT_REGISTER | 10 | kWh | u32 |
-| Erzeugte Energie Heizung gesamt | 1577 | INPUT_REGISTER | 10 | kWh | u32 |
-| Instantaneous used power (Verdichter + Zusatzheizung) | 2166 | INPUT_REGISTER | 10 | W | u32 |
-| Gesamtenergie EME20 | 2180 | INPUT_REGISTER | 10 | kWh | s32 |
+| Register | Anzeige und Auswertung | Hinweis zur Prüfung |
+| --- | --- | --- |
+| I1, I5, I7–9 | Außenluft, Vorlauf, Rücklauf, Warmwasser oben und Ladung | Temperatur jeweils s16 ÷ 10 °C |
+| I26, I37 | Raumtemperatur und gedämpfte Außentemperatur | I26 erfordert einen vorhandenen Raumfühler. I37 ist der Mittelwert von BT1. |
+| I40 | Volumenstrom BF1 in L/min, s16 ÷ 10 | Gegen die zeitgleiche Durchflussanzeige prüfen. |
+| I1017 | Vorlauftemperatur Soll in °C, s16 ÷ 10 | Berechneter Vorlauf von Klimatisierungssystem 1. I5 zeigt den Istwert. |
+| I1102 | Drehzahl GP1 in %, u8 | Heizungsumwälzpumpe am Hauptgerät. I1636 bezeichnet eine separate Pumpenquelle. Der beobachtete Wert 30 % ist ein Vergleichswert. |
+| H11 | Gradminuten, s32 ÷ 10 | Unter Sensoren. Bei niedrigerem Wort zuerst waren −105,2 GM bestätigt. |
+| I1078 | Mehr Brauchwasser Status, u8 | 0 = Aus, 1 = Ein. H225 ist die Dauer und H697 der Taster. |
+| I72, I1025, I1029 | BT63-Temperatur, Gesamtbetriebszeit in Stunden, Zusatzheizung Status | I1025 ist s32 ÷ 10 h. I1029 liefert 0 = Aus, 1 = Stufe 1, 2 = Stufe 2. Die beiden Stufen setzen außerdem „Zusatzheizung aktiv“. |
+| H26, H30, H140, H141 | Heizkurve, Parallelverschiebung, Auslegungstemperatur und Delta T | Nur Anzeige. H141 und I141 sind voneinander unabhängig. |
+| H694, I1129, H783, H799, I2196 | Komfort, Pumpenmodi und QN10 | Die Rohwerte sind als Diagnose sichtbar. QN10 unterscheidet Heizung und Brauchwasser. Für einen Gesamtbetriebsmodus reicht diese Information allein nicht aus. |
+| I1975, I1976 | Alarmnummer und Alarmnummer ohne Modulbezug | Systemweite Quellen für die Filterdiagnose an der ERS. |
+| I2408 | Inneneinheit Unterzähler | Im Export und am Standort bestätigt. Bei anderen Ständen wird I2307 genannt. I2408 wird nicht zu I2305 addiert. |
 
-## Vorgeschlagene Home-Assistant-Entitäten
+NIBE dokumentiert BF1, GP1, Zusatzheizungsstufen und die Energiequellen in der [technischen Modbus-Information](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=11). Die [S-Serie-Registerliste](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=18) ordnet I1078 dem aktiven temporären Warmwasserbetrieb zu. Für H56 beschränkt die Integration den dokumentierten Warmwasserkomfort auf 0, 1 und 2. [NIBE-Anleitung zur Modbus-Anbindung](https://www.nibe.eu/download/18.4d1eaac51986f0138e91021/1755261546766/Modbus%20S%20koppeling%20GBS%20eenvoudige%20uitleg.pdf)
 
-- **VVM S320:** Register 26 wird als Raumtemperatur gezeigt, 37 als mittlere/gedämpfte Außentemperatur und 72 als BT63-Temperatur. Matrixzeile 24 ist damit kein bestätigter 0/1-Status. Register 1025 zeigt Zusatzheizungsstunden; 1029 zeigt die Zusatzheizungsstufen plus einen abgeleiteten Aktiv-Status. Die Zähler 1575/1577 liefern kumulierte Wärmeenergie für Warmwasser und Heizung. PV 1069/1070 sind Schalter; Mehr Brauchwasser 697 ist eine Einmal-Taste; 225 ist die Minuten-Eingabe. UWP-Modi 783/799 bleiben read-only Rohwerte.
-- **F2050-6:** Verdichterstatus 141 ist gemäß Nutzer-Livetest 0=Aus/1=An; aktuelle Frequenz 1803 und angeforderte Frequenz 1854 bleiben. „Elektrische Leistung aktuell“ 2305 ist zum F2050-6 verschoben, aber der live gemeldete Wert 22.282,24 kW bleibt unplausibel. 2408 heißt „Inneneinheit Unterzähler“ und bleibt ein eigener Unterzähler. Register 2180 ist „Gesamtenergie EME20“; NIBE ordnet es der Solar-PV-Gruppe zu.
-- **ERS10-400:** Temperaturen 19/20/42/107 und Lüfterwerte 2251/2252 sind durch den Nutzer live bestätigt. Register 104 ist laut Live-Test als Enum bestätigt: 0=Normal, 1=Stufe 1, 2=Stufe 2, 3=Stufe 3, 4=Stufe 4. Abluft-/Zuluft-Normal- und Stufenwerte sowie minimale Fortlufttemperatur sind Box-Eingaben (Opt-in). Filterintervall 119 ist in Monaten (1–24, Standard 3). Bypasstemperatur 1044 ist nach Nutzerwunsch nur read-only.
-- **Wärmerückgewinnung:** Ein berechneter ERS-Sensor nutzt die Zuluft-, Abluft- und Außenlufttemperatur. Es ist eine Schätzung, die durch Bypass, Nachheizung und Sensorlage beeinflusst werden kann.
-- **COP:** `COP aktuell (vorläufig)` bleibt 1806 / 2305 und ist keine bestätigte Kennzahl. Der Langzeit-COP summiert Änderungen von 1575/1577 und integriert NIBEs elektrische Leistungsaufnahme 2166 seit dem ersten gültigen Messpunkt. Intervalle über 120 Sekunden werden aus beiden Summen ausgelassen. 2180 bleibt als PV/EME20-Energie ungenutzt.
+### Entfernte Eintrittsluftmessung
 
-## Noch offene Verifikationen vor Praxisprüfung
+Der Export führt I364 als S135-BT77 mit s16 ÷ 10 °C. Auch die [NIBE-Registerliste für BT77](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=6) verweist auf das Zubehör. Das Rohwort `0x8000` entspricht −32768 mit Vorzeichen und 32768 ohne Vorzeichen. Durch 10 geteilt wären das −3276,8 oder +3276,8 °C. Der Wechsel der 32-Bit-Wortreihenfolge wirkt sich auf ein einzelnes Register nicht aus. Für eine andere Skalierung fehlt ein Beleg. Deshalb entfällt diese Quelle. ERS-Außenluft I107 und Verdampfer I1622 bleiben eigenständig.
 
-1. Register 56: Werte 0–2 sind NIBE-belegt (klein/mittel/groß), aber CSV gibt den Bereich bis 4 an; Bedeutung von 3/4 bleibt offen. Register 694 hat Bereich 0/1 ohne belegte Semantik; Register 1129 ist als weiterer Brauchwasser-Moduswert ohne verifizierten Enum enthalten.
-2. Betriebszustand: QN10 (2196) unterscheidet Heizung/Brauchwasser; 1029 ist als Anzahl Zusatzheizungsstufen dokumentiert, aber der abgeleitete Ein/Aus-Status ist am Gerät noch zu prüfen. Abtauung 1805 ist verifiziert.
-3. Ventilationsmodus 104 ist durch den Nutzer mit Codes 0–4 live bestätigt. Die ERS-Sollwerte und die Einmal-Taste 697 müssen noch einzeln am konkreten Firmwarestand geprüft werden.
-4. COP: 1806 ist nicht eindeutig abgegrenzt, 2305 war unplausibel. Langzeit-COP basiert auf den Wärmezähleränderungen 1575/1577 und integrierter Leistungsaufnahme 2166. Messverhalten und tatsächliche Abgrenzung müssen am Gerät geprüft werden. 2180 gehört zur EME20/Solar-PV-Gruppe.
-5. 2408-Komponentenwert weicht von älterer offizieller NIBE-Liste (2307) ab; die Referenz-ID 32409 passt zur CSV-Adresse 2408 über Offset +30001. CSV-Version und Gerätefirmware sollten dokumentiert werden.
-6. Register 1491: Export nennt u32/Faktor 1 h; veröffentlichte NIBE S-Series-Unterlagen listen für Adresse 1491 Faktor 10 und je nach Tabelle s32/u32. Modell-/Firmwarestand prüfen.
-7. Die CSV enthält keine Wortreihenfolge für 32-Bit-Werte. Der Live-Test bestätigt für Register 1489 und 11 `little`; Register 1491, 2305 und 2408 sind mit derselben Einstellung noch zu vergleichen.
+## F2050-6
 
-## Prüfstatus und Änderungsübersicht
+| Register | Anzeige | Einordnung |
+| --- | --- | --- |
+| I550, I1801 | Taupunkttemperatur BP8 und Kondensatordruck BP4 | Als reguläre Sensoren bestätigt |
+| I1478–1480, I1622 | Kondensatorvorlauf, Heißgas, Flüssigkeitsleitung und Verdampfer | Temperaturen in °C |
+| I1803, I1854 | Aktuelle und angeforderte Verdichterfrequenz | I1803 s16 ÷ 10 Hz. I1854 u8 in Hz, bestätigt. |
+| I1805 | Abtauung | Bestätigt. 0 = Aus, 1 = aktiv, 2 = passiv. Der Binärsensor ist bei 1 und 2 an. Der Rohwert bleibt in der Diagnose. |
+| I141, I1484 | Verdichterstatus und separater Diagnoserohwert | I141 verwendet wieder Faktor 100. Vergleich mit I1484 und I1803 steht aus. |
+| I1489, I1491 | Verdichterstarts und Verdichterbetriebszeit | Jeweils u32, Faktor 1, am Gerät bestätigt. Die Einheit von I1491 ist hier Stunden. |
+| I1968 | Ventilatorstufe (Rohwert) | Einheitloser u8-Wert. Nur Diagnose. |
 
-`confirmed` = Nutzer- oder NIBE-Quelle bestätigt die angegebene Bedeutung/Zuordnung; `probable` = plausible relevante Auswahl, aber nicht vollständig an Modell/Firmware bestätigt; `unknown` = Bedeutung, Codierung oder Schreibzugriff offen; `excluded` = laut Projektumfang nicht auswählen. Die exakten aktuellen Summen ergeben sich aus `registermatrix.csv`; in v0.5.0 wurden ERS-Sollwerte und zusätzliche Status-/Energiequellen neu ausgewählt. Live-Test bestätigt Register 11 und 1489 einschließlich Wortreihenfolge; Register 1802 bleibt wegen des BP8/BP2-Konflikts historisch offen und aus der Integration entfernt.
+### Verdichterstatus und Laufzeit
 
-- Register 20 wird als `(MODBUS_HOLDING_REGISTER, 20)` Kühlgradminuten ausgeschlossen. `(MODBUS_INPUT_REGISTER, 20)` bleibt Fortluft AZ30-BT21.
-- Register 550 bleibt BP8-Taupunkttemperatur in °C; BP9 551 ist wegen identischer Live-Werte in v0.4.0 aus der Integration entfernt. Niederdruck 1802 ist ebenfalls entfernt; der CSV-BP8/NIBE-BP2-Konflikt bleibt als historischer Matrixhinweis.
-- Es gibt keine doppelten `(Registertyp, Adresse)`-Paare in den 894 Matrixzeilen. 64 numerische Adressen kommen in beiden Registern vor und bleiben als getrennte Einträge erhalten. Kein Divisionsfaktor 0 und keine widersprüchlichen numerischen Min/Max-Grenzen gefunden. 361 Originalzeilen haben Min/Max `0/0`; das ist als fehlende oder nicht spezifizierte Grenze zu behandeln, nicht als belegter Einzelwertbereich. 5 Datentypen sind im Export als `-` nicht spezifiziert (67, 1561, 5393, 5397, 5401); diese wurden nicht ergänzt. Register 1491 weicht zusätzlich von der veröffentlichten NIBE-S-Series-Tabelle ab (Faktor/Datentyp), deshalb bleibt die Laufzeitdecodierung offen.
-- Die Rohdatenquelle wurde nicht verändert. Der ursprüngliche Export liegt nicht im Workspace/Repository; ausgewertet wurde die bereitgestellte Datei auf dem Desktop.
-- Der Live-Test bestätigt für 32-Bit-Werte die Wortreihenfolge `little` (Register 11 und 1489). Weitere 32-Bit-Quellen mit anderer Semantik bleiben zu prüfen.
-- Laufzeitkorrekturen vorhandener Template-Sensoren werden nicht als Register oder Logik der Integration geführt.
+Vor v0.5.0 wurde I141 als u16 ÷ 100 in Hz angezeigt. Beim Wechsel zum Binärsensor ging die Division verloren. Ein zuvor als 1 angezeigter Rohwert 100 wurde deshalb abgewiesen. v0.6.0 versteht Rohwert 0 als Aus und 100 sowie den bisher akzeptierten Rohwert 1 als An. Andere Codes bleiben unbekannt. Die [NIBE-Bezeichnung für I141](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=3) beschreibt eine obere Frequenzgrenze. Der praktische Zusammenhang mit dem Verdichterlauf bleibt eine Hypothese.
 
-## Phase 5: lesende Daten plus opt-in Schreibfunktionen
+Die Korrektur ist ein lokaler absoluter Stundenbetrag. Ein neuer Betrag ersetzt den alten. Die korrigierte Betriebszeit ergibt sich aus I1491 plus dieser Korrektur. Die mittlere Laufzeit in Minuten ergibt sich aus den korrigierten Stunden mal 60 geteilt durch I1489. Bei fehlenden Werten oder null Starts gibt es keinen Mittelwert. Das Verfahren setzt zusammenpassende Zählzeiträume voraus. Solange ein Rücksprung später wieder ausgeglichen wird, darf er nicht mitgerechnet werden.
 
-Die ausgewählten Datenquellen bleiben read-only. Die ausdrücklich angeforderten Schreibfunktionen sind hinter einer standardmäßig deaktivierten Opt-in-Option mit Grenzwerten und Readback: 56, 119, 225, 697, 1069, 1070 sowie ERS-Sollwerte 1021–1025 und 1038–1043. Register 697 schreibt nur einmal beim Tastendruck. Setup und Polling schreiben nie. Das Generic Thermostat bleibt zurückgestellt.
+### Ventilator
 
-## Live-Test: bestätigte Korrekturen
+Die [Registerliste der S-Serie](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=33) führt I1968 als Lüftergeschwindigkeit von Modul 0 der Wärmepumpe 1. Für ein anderes Regelsystem nennt NIBE einen u8-Stufenwert für EB101-EP14. [SMO-40-Registertabelle, Seite 18](https://headless.nibe.eu/download/18.9a97aba184a9b5f272c79/1669796426064/Modbus%2040%20NIBE%20SMO%2040.pdf#page=18)
 
-- **F2050-6:** Verdichterstarts 1489 sind mit 32-Bit-Wortreihenfolge `little` korrekt 3880. In v0.4.0 wurden 301/302 (Matrixzeilen 72/73) auf Nutzerwunsch entfernt; 1803 aktuell und 1854 angefordert bleiben. Sauggas 1481, BP9 551, Niederdruck 1802 und Rohwert 1902 sind nach Live-Problemen ebenfalls entfernt.
-- **VVM S320:** Gradminuten Register 11 ergeben mit `little` den erwarteten Wert -105,2 GM. 2305 heißt „Elektrische Leistung aktuell“; 1806 heißt „Thermische Leistung aktuell“. Energiesensoren 2283/2285 und Summe heißen wieder „letzte Stunde“. Der gemeldete Wert 2842,0 kWh ist noch nicht einer konkreten Registerquelle zugeordnet.
-- **ERS10-400:** Ventilationsmodus 104 wurde später live bestätigt: 0=Normal und 1–4=Stufe 1–4. Abluft/Zuluft lagen beim früheren Test bei 38/40 %.
+Die beobachteten Werte bis 7 passen zu einer Stufencodierung. Maximalstufe, Drehzahlen und Prozentwerte bleiben offen. Es gibt keine Begrenzung auf 7. I556, I557 und I1974 entfielen nach dauerhaftem Nullwert. I301, I302, I551, I1481, I1802 und I1902 bleiben wie zuvor aus dem Leseplan entfernt.
 
-Weitere Praxisprüfungen betreffen Register 1491, die Energieeinheit/Quelle und die Leistungsquellen für den jetzt vorhandenen vorläufigen COP-Sensor. Ein Gesamtmodus wird weiterhin nicht aus ungeprüften Quellen berechnet.
+## Energie und COP
 
-Die vollständige, priorisierte Abarbeitungsliste mit Protokollvorlage steht in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md). Die menschenlesbare Versionshistorie steht in [`CHANGELOG.md`](CHANGELOG.md).
+| Zeitraum | Quellen und Einheiten | Berechnung |
+| --- | --- | --- |
+| Bestehender Zählerstand | I3821 Gesamtproduktion, I3823 Gesamtverbrauch | Jeweils u32 ÷ 10 kWh, Zustandsklasse `total_increasing`. Ab der ersten gültigen Messung erscheinen die Stände der Anlage auf der F2050-6. Die genaue Systemgrenze ist noch offen. |
+| Aktuell | I1806 thermische und I2305 elektrische Leistung, beide in kW | COP aktuell = I1806 ÷ I2305, nur bei positiver elektrischer Leistung. Die Berechnung wurde im Betrieb bestätigt. |
+| Stundenfenster | I2283 und I2285, u32 ÷ 100 kWh | Heizung und Warmwasser sowie deren Summe. I2291, I2293, I2299 und I2301 bleiben als zusätzliche Verbrauchsdiagnose an der VVM. |
+| Seit Integration | I1575 und I1577, u32 ÷ 10 kWh, sowie I2166, u32 ÷ 10 W | Die Integration summiert positive Wärmezählerdifferenzen einschließlich Zusatzheizung und integriert die elektrische Leistung mit der Trapezregel über dieselben Intervalle. Der Langzeit-COP ist deren Quotient. |
+| Solarenergie | I2180, s32 ÷ 10 kWh | Gesamtenergie EME20 bleibt außerhalb beider COP-Berechnungen. |
 
-## Ergebnisse der Internetrecherche
+Die Zuordnung der beiden neuen Gesamtzähler folgt der [NIBE-Versionshistorie](https://www.nibe.eu/webdav/files/myuplink_changelog/nibe-n.pdf#page=12). Für die Wärmemengen und I2166 gilt die [Modbus-Dokumentation der S-Serie](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf). Der gespeicherte Langzeitwert berücksichtigt nur gültige Messpaare mit höchstens 120 Sekunden Abstand und ohne Zählerrückgang. Eine Zuordnung der Gesamtzähler zum Außengerät allein ist daraus nicht ableitbar.
 
-- NIBE dokumentiert Register 1805 `Defrost`: 0 aus, 1 aktiv, 2 passiv. Quelle: [NIBE Technical Information Modbus S-Series](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf).
-- NIBE beschreibt ID 56 als R/W Warmwassermodus, 0 klein, 1 mittel, 2 groß. CSV-Bereich bis 4 ist größer als diese bestätigte Codierung. Quelle: [NIBE Modbus S-koppling, einfache Erklärung](https://www.nibe.eu/download/18.4d1eaac51986f0138e91021/1755261546766/Modbus%20S%20koppeling%20GBS%20eenvoudige%20uitleg.pdf).
-- NIBE dokumentiert Register 301 als u8 mit Faktor 10 und Einheit Hz. 301 und 302 wurden im früheren Stand ergänzt und in v0.4.0 auf Nutzerwunsch aus der aktiven Integration entfernt; 1803/1854 bleiben die aktiven F2050-Frequenzen. Quelle: [NIBE Technical Information Modbus S-Series](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf).
-- Dieselbe NIBE S-Series-Unterlage führt QN10 2196 mit 0=Heizung und 1=Brauchwasser. Das ist ein Umschaltventilstatus, kein vollständiger Anlagenmodus ohne Verdichter-/Abtauungs-/Zusatzheizungsstatus.
-- NIBE ModbusManager für SMO40 nennt die ERS1 Abluftstufen und Zuluftstufen als Prozentwerte mit R/W. Da es eine andere Produkt-/Registerdarstellung ist, ist das Beleg für die Bedeutung der Stufen, aber keine Freigabe für Schreiben an der S320 ohne Modell-/Firmwareabgleich. Quelle: [NIBE Modbus 40 SMO 40](https://headless.nibe.eu/download/18.9a97aba184a9b5f272c79/1669796426064/Modbus%2040%20NIBE%20SMO%2040.pdf).
-- NIBE S-Series Registerliste V1.1 bezeichnet 2305 als aktuelle Gesamtleistungsaufnahme und 2307 als Komponentenwert. Die bereitgestellte CSV nennt 2408 als Komponentenwert, und deine Entity-ID `..._32409` passt zu 2408 plus Offset 30001. Deshalb bleibt 2408 in der Matrix mit einem Versionshinweis. Quelle: [NIBE Modbus register S-serien V1.1](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf).
-- NIBE dokumentiert 2166 als „Instantaneous used power“ (Verdichter und Zusatzheizung), u32, Faktor 10 W. 1575/1577 sind die kumulierten Wärmezähler, 2180 liegt unter EME20/Solar PV. Quelle: [NIBE Technical Information Modbus S-Series](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf).
-- Das ERS S10-Handbuch bestätigt das Filterintervall in Monaten (1–24, Standard 3) und die Bypass-Übertemperatur (2–10 °C). Quelle: [NIBE ERS S10-400 Installationshandbuch](https://www.nibe.eu/assets/documents/27735/531298-2.pdf#page=17).
-- NIBEs Alarmtabelle bezeichnet BT77 als Eintrittsluftfühler; Register 364 bleibt gemäß bereitgestellter Matrix s16/Faktor 10. Der Live-Rohwert `-32768` wird als ungültig behandelt. Quelle: [NIBE SMO 40 Alarm list](https://installer.nibe.eu/download/18.1e24a2d619275abc03e261/1728970026831/Lista%20alarm%C3%B3w%20%E2%80%93%20SMO40.pdf#page=13).
-- Der Nutzer-Livetest belegt inzwischen den Enum von 104 (`Ventilationsmodus`). Register 694 (`Brauchwasserkomfort`) und 1129 (Brauchwasser-Betriebsmodus) bleiben offene Rohwerte. Die NIBE S-Series-Unterlage nennt ID 1801 als BP4-Druck in bar und ID 1802 als BP2-Niederdruckschalter in bar. Die bereitgestellte CSV nennt ID 1802 dagegen BP8; dieser Bezeichnerkonflikt bleibt als Historie sichtbar.
+## ERS10-400
 
-## v0.5.0 — Ergänzende Prüfung und Umsetzung
+Die bestätigten Temperaturen I19 (Abluft), I20 (Fortluft), I42 (Zuluft) und I107 (Außenluft) verwenden s16 ÷ 10 °C. I2251 und I2252 zeigen die Leistung der Abluft- und Zuluftventilatoren in Prozent. Die plausible Wärmerückgewinnung berechnet sich als `100 × (I42 − I107) ÷ (I19 − I107)`. Der Nenner muss positiv sein. Nachheizung und Bypass können den Wert beeinflussen.
 
-- Register 364 bleibt s16 / 10 °C; Rohwert `-32768` ist als ungültig markiert. NIBE führt BT77 als S135-Eintrittsluft, nicht als ERS10-400/F2050-Fühler.
-- Register 26/37/72 sind als Raumtemperatur, mittlere/gedämpfte Außentemperatur und BT63-Temperatur ausgewählt. Zeile 24 ist anhand des CSV-Titels kein Ein/Aus-Zustand.
-- 1025/1029 zeigen Zusatzheizungsstunden und Zusatzheizungsstufen. 1575/1577 sind die offiziellen NIBE-Zähler für kumulierte thermische Energie Warmwasser/Heizung.
-- NIBE-Modbusdokumentation ordnet 2180 der EME20/Solar-PV-Gruppe zu; diese Adresse bleibt als „Gesamtenergie EME20“ sichtbar und wird nicht für COP verwendet.
-- Das offizielle Register 2166 ergänzt den gelieferten Export. Es wird zur Energieintegration seit dem ersten gültigen Sample genutzt; Messpausen über 120 Sekunden werden ausgeschlossen.
-- 1044 ist ein Bypass-Temperatursollwert laut ERS-Handbuch, bleibt aber auf Nutzerwunsch read-only. Filterintervall 119 wird in Monaten angezeigt.
+H104 liefert den bestätigten Ventilationsmodus und steuert nach Freigabe die Auswahl „Ventilationsstufe“. 0 entspricht Normal, 1 bis 4 der gleichnamigen Stufe. Die Rückkehrzeit kann der Regler vorgeben. Die Lüfter-Sollwerte H1021–1025 und H1038–1042, die minimale Fortlufttemperatur H1043 und die Bypasstemperatur H1044 sind davon getrennt. H1044 bleibt nur lesbar. [NIBE-Registerliste für H104](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=41) und [ERS S10-400, Menü 1.2.1](https://www.nibe.eu/assets/documents/27735/531298-2.pdf#page=17)
 
+### Alarm Filterwechsel
+
+Die Matrix enthält kein eindeutiges Filterbit für ERS 1. H119 ist das Intervall in Monaten. I2195 würde auch fremde Klasse-1-Alarme erfassen. Der [NIBE-Alarmkatalog](https://www.nibe.eu/sv-se/support/larmkoder?sv.12.11473d79186620520971f59.route=%2Fall%2Fnoah&sv.target=12.11473d79186620520971f59) nennt 222 als allgemeine Filtermeldung und separate Codes für weitere ERS-Geräte. Die [NIBE-Registerliste](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=33) benennt I1975 und I1976 als Alarmnummern. Der Export führt s16 statt u16. Der positive Code 222 ist in beiden Darstellungen identisch.
+
+| Gelesene Alarmnummern | Binärsensor | Attribut `status_code` |
+| --- | --- | --- |
+| Mindestens eine Nummer ist 222 | Ein, Text „Filterwechsel“ | 1 |
+| Beide Nummern gültig, keine davon 222 | Aus | 0 |
+| Eine Nummer fehlt und die andere liefert keinen Treffer | Unbekannt | leer |
+| Keine Nummer verfügbar | Nicht verfügbar | leer |
+
+Die Auswertung kann durch andere Alarme verdeckt werden. Sie löst keine Quittierung aus. Zur Bestätigung der Zuordnung ist ein tatsächlicher Filterhinweis am installierten Gerät erforderlich. Die [Prüfliste](KNOWN_ISSUES.md) enthält das Messprotokoll.

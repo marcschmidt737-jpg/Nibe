@@ -81,6 +81,37 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 - Register 2305 bleibt als „Elektrische Leistung aktuell“ am F2050-6 sichtbar, aber der live gemeldete Wert war unplausibel. „COP aktuell (vorläufig)“ bleibt deshalb separat gekennzeichnet.
 - Versionsnummer auf `0.5.0` angehoben.
 
+## v0.6.0 — Getrennte Schreibfreigaben, Verdichterlaufzeit und Energiezähler
+
+### Bedienung und Update
+
+- VVM S320 und ERS10-400 haben jeweils einen eigenen Schalter „Schreiben und Lesen“. In den Integrationsoptionen gibt es zwei entsprechende Kontrollkästchen. Änderungen gelten je Gerät und lösen selbst keinen Schreibbefehl aus.
+- Bei neuen Einträgen sind beide Freigaben aus. Beim Update greift für jedes Gerät zunächst die bisherige gemeinsame Einstellung. Wer Schreibzugriff freigegeben hatte, sollte beide Schalter prüfen.
+- Die Integration prüft Gerätezuordnung und Wertebereich vor jedem Schreiben. „Mehr Brauchwasser“ lässt ausschließlich den einmaligen Wert 1 zu. Ein fehlgeschlagenes Rücklesen löst keine Wiederholung aus.
+
+### F2050-6
+
+- „COP aktuell“ verliert nach der Praxisbestätigung den Zusatz „vorläufig“. Taupunkttemperatur, angeforderte Verdichterfrequenz, Abtauung, Kondensatordruck, Verdichterbetriebszeit und Starts bleiben auch bei ausgeblendeter Diagnose sichtbar.
+- Beim Wechsel von der Frequenzanzeige zum Verdichterstatus in v0.5.0 ging Faktor 100 verloren. Der frühere Anzeigewert 1 kann dem Rohwert 100 entsprechen. Der Status versteht jetzt 0 als Aus sowie 100 und 1 als An. Weitere Codes bleiben unbekannt. Die Zuordnung zum tatsächlichen Verdichterlauf ist noch zu prüfen.
+- Die Eingabe „Korrektur Verdichterbetriebszeit“ speichert einmalig die insgesamt fehlenden Stunden in Home Assistant. Sie ersetzt einen früheren Korrekturwert. „Verdichterbetriebszeit korrigiert“ addiert ihn zu I1491. Die durchschnittliche Laufzeit pro Verdichterstart verwendet die korrigierten Stunden und I1489. Es gibt keine automatische Übernahme von Rücksprüngen aus Verlaufsdateien.
+- „Gesamtproduktion“ und „Gesamtverbrauch“ zeigen die bestehenden kWh-Zähler I3821 und I3823. Die bisherigen Werte seit Integrationsbeginn laufen getrennt weiter.
+- I556, I557 und I1974 entfielen nach dauerhaftem Nullwert. I1968 bleibt als „Ventilatorstufe (Rohwert)“ in der Diagnose. Die beobachteten Werte bis 7 haben keine gesicherte Umrechnung in U/min.
+
+### VVM S320
+
+- Neu sind Volumenstrom BF1 in L/min, Vorlauftemperatur Soll, Drehzahl GP1 in Prozent und der unabhängige Status „Mehr Brauchwasser“. Gradminuten erscheinen unter Sensoren.
+- „Zusatzheizung Status“ zeigt Aus, Stufe 1 oder Stufe 2. Die separate Anzeige „Zusatzheizung aktiv“ bleibt erhalten.
+- Der nicht verfügbare S135-Eintrittsluftfühler BT77 entfällt. Für den Rohwert −32768 ergab die Gegenprüfung keine sinnvolle Temperaturskalierung.
+
+### ERS10-400
+
+- Die Anzeige des Ventilationsmodus bleibt erhalten. Nach Freigabe bietet „Ventilationsstufe“ Normal und Stufe 1 bis 4 über H104 an. Die Temperaturwerte, Ventilatorwerte und berechnete Wärmerückgewinnung wurden im Betrieb als plausibel bestätigt.
+- „Alarm Filterwechsel“ wertet versuchsweise den allgemeinen Filtercode 222 in I1975 und I1976 aus. Beide Alarmnummern stehen als Diagnose am Regler bereit. Ein echter Filteralarm muss die Zuordnung noch bestätigen.
+
+### Dokumentation
+
+- Die README ist vollständig auf Englisch. Registerübersicht, Architektur, Prüfliste und Matrix sind auf v0.6.0 abgestimmt. Das ergänzte Register I2166 steht am Ende der Matrix, sodass die 893 ursprünglichen Zeilen wieder zum Export passen.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.

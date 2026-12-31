@@ -15,7 +15,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
-    CONF_ENABLE_VERIFIED_CONTROLS,
+    ADDITIONAL_HEAT_STATES,
+    VENTILATION_MODES,
     CONF_SHOW_DIAGNOSTICS,
     DEVICE_MODELS,
     DEVICE_NAMES,
@@ -23,18 +24,23 @@ from .const import (
     DeviceKey,
 )
 from .coordinator import NibeCoordinator
-from .entity import NibeEntity
+from .entity import NibeEntity, NibeLocalEntity
 from .modbus import RegisterReading
-from .registers import REGISTERS, RegisterSpec
+from .registers import NUMBER_KEYS, REGISTERS, RegisterSpec
 
 DEVICE_CLASSES = {
     "temperature": SensorDeviceClass.TEMPERATURE,
+    "volume_flow_rate": SensorDeviceClass.VOLUME_FLOW_RATE,
     "pressure": SensorDeviceClass.PRESSURE,
     "frequency": SensorDeviceClass.FREQUENCY,
     "power": SensorDeviceClass.POWER,
     "energy": SensorDeviceClass.ENERGY,
     "duration": SensorDeviceClass.DURATION,
     "enum": SensorDeviceClass.ENUM,
+}
+ENUM_STATES = {
+    "ventilation_mode": VENTILATION_MODES,
+    "additional_heat_steps": ADDITIONAL_HEAT_STATES,
 }
 STATE_CLASSES = {
     "measurement": SensorStateClass.MEASUREMENT,
@@ -50,32 +56,18 @@ async def async_setup_entry(
     """Create the selected read-only sensors."""
     coordinator: NibeCoordinator = entry.runtime_data.coordinator
     show_diagnostics = entry.options.get(CONF_SHOW_DIAGNOSTICS, True)
-    controls_enabled = entry.options.get(CONF_ENABLE_VERIFIED_CONTROLS, False)
-    writable_ers_keys = {
-        "ers_exhaust_stage_4",
-        "ers_exhaust_stage_3",
-        "ers_exhaust_stage_2",
-        "ers_exhaust_stage_1",
-        "ers_exhaust_stage_normal",
-        "ers_supply_stage_4",
-        "ers_supply_stage_3",
-        "ers_supply_stage_2",
-        "ers_supply_stage_1",
-        "ers_supply_stage_normal",
-        "ers_min_exhaust_temperature",
-        "filter_change_interval",
-        "extra_dhw_minutes",
-    }
     entities: list[SensorEntity] = [
         NibeRegisterSensor(coordinator, spec)
         for spec in REGISTERS
         if (show_diagnostics or not spec.diagnostic)
-        and spec.key != "max_compressor_frequency_heating"
-        and not (controls_enabled and spec.key in writable_ers_keys)
+        and spec.key not in {"max_compressor_frequency_heating", "extra_dhw_active"}
+        and not (spec.key in NUMBER_KEYS and coordinator.writes_enabled(spec.device))
     ]
     entities.append(NibeThermalEnergyLastHourSensor(coordinator))
     entities.append(NibeCurrentCopSensor(coordinator))
     entities.append(NibeHeatRecoverySensor(coordinator))
+    entities.append(NibeRuntimeSensor(coordinator, average=False))
+    entities.append(NibeRuntimeSensor(coordinator, average=True))
     entities.append(NibeTrackedEnergySensor(coordinator, "thermal"))
     entities.append(NibeTrackedEnergySensor(coordinator, "electrical"))
     entities.append(NibeLongTermCopSensor(coordinator))
@@ -99,26 +91,72 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
 
     @property
     def native_value(self) -> int | float | str | None:
-        """Return the decoded value; unknown enums remain numeric."""
+        """Unknown enum values retain their raw code in attributes."""
         reading = self.reading
         if reading is None or reading.value is None:
             return None
-        if self.spec.key == "ventilation_mode":
-            return {
-                0: "Normal",
-                1: "Stufe 1",
-                2: "Stufe 2",
-                3: "Stufe 3",
-                4: "Stufe 4",
-            }.get(int(reading.value))
+        modes = ENUM_STATES.get(self.spec.key)
+        if modes is not None:
+            code = int(reading.value)
+            return modes[code] if 0 <= code < len(modes) else None
         return reading.value
 
     @property
     def options(self) -> list[str] | None:
-        """Expose known ERS ventilation mode states as an enum sensor."""
-        if self.spec.key == "ventilation_mode":
-            return ["Normal", "Stufe 1", "Stufe 2", "Stufe 3", "Stufe 4"]
-        return None
+        """Share enum labels with the writable selector where applicable."""
+        modes = ENUM_STATES.get(self.spec.key)
+        return list(modes) if modes else None
+
+
+class NibeRuntimeSensor(NibeLocalEntity, SensorEntity):
+    """Provide corrected hours and mean minutes per compressor start."""
+
+    _attr_device_class = SensorDeviceClass.DURATION
+
+    def __init__(self, coordinator: NibeCoordinator, *, average: bool) -> None:
+        super().__init__(
+            coordinator,
+            DeviceKey.F2050,
+            "average_runtime" if average else "corrected_runtime",
+            "Durchschnittliche Laufzeit pro Verdichterstart"
+            if average else "Verdichterbetriebszeit korrigiert",
+        )
+        self._average = average
+        self._attr_native_unit_of_measurement = "min" if average else "h"
+        self._attr_suggested_display_precision = 2 if average else 0
+        # A downward manual correction must not be interpreted as a meter reset.
+        if average:
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def available(self) -> bool:
+        """The average additionally needs a valid and positive start counter."""
+        return super().available and self.native_value is not None
+
+    @property
+    def native_value(self) -> int | float | None:
+        """Use the original device counter and one absolute correction."""
+        data = self.coordinator.data
+        if data is None:
+            return None
+        runtime = data.readings.get("compressor_runtime")
+        if runtime is None or runtime.error or runtime.value is None:
+            return None
+        hours = runtime.value + self.coordinator.runtime_offset
+        if not self._average:
+            return hours
+        starts = data.readings.get("compressor_starts")
+        if starts is None or starts.error or starts.value is None or starts.value <= 0:
+            return None
+        return round(hours * 60 / starts.value, 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """Keep the offset visible for troubleshooting."""
+        return {
+            "correction_hours": self.coordinator.runtime_offset,
+            "source_registers": [1491, 1489] if self._average else [1491],
+        }
 
 
 class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
@@ -196,10 +234,10 @@ class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], Sensor
 
 
 class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
-    """Calculate an indicative COP from current thermal and electrical power."""
+    """Calculate the current COP from current thermal and electrical power."""
 
     _attr_has_entity_name = True
-    _attr_name = "COP aktuell (vorläufig)"
+    _attr_name = "COP aktuell"
     _attr_native_unit_of_measurement = None
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_entity_registry_visible_default = True
@@ -255,11 +293,11 @@ class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
-        """Expose the calculation and its unresolved source boundaries."""
+        """Expose the verified calculation and its inputs."""
         return {
             "calculation": "Thermische Leistung aktuell / Elektrische Leistung aktuell",
             "source_registers": {"thermal_power": 1806, "electrical_power": 2305},
-            "status": "provisional; source semantics and live scales are not yet verified",
+            "verification_status": "confirmed",
             "last_successful_coordinator_update": (
                 self.coordinator.data.updated_at.isoformat()
                 if self.coordinator.data is not None
@@ -334,6 +372,7 @@ class NibeHeatRecoverySensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
     def extra_state_attributes(self) -> dict[str, object]:
         """Document source registers and the limits of this live estimate."""
         return {
+            "verification_status": "confirmed",
             "calculation": "100 * (Zuluft BT22 - Außenluft BT23) / (Abluft BT20 - Außenluft BT23)",
             "source_registers": {"supply_air": 42, "extract_air": 19, "outdoor_air": 107},
             "note": "Estimate from live temperatures. Post-heating, bypass operation and sensor placement can affect the result; values are not clamped to 0–100%.",

@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CONF_ENABLE_VERIFIED_CONTROLS
+from .const import DeviceKey
 from .coordinator import NibeCoordinator
 from .entity import NibeEntity
 from .registers import REGISTERS_BY_KEY
@@ -20,10 +20,9 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the one-shot extra domestic-hot-water button when enabled."""
-    if not entry.options.get(CONF_ENABLE_VERIFIED_CONTROLS, False):
-        return
     coordinator: NibeCoordinator = entry.runtime_data.coordinator
-    async_add_entities([NibeExtraDhwButton(coordinator)])
+    if coordinator.writes_enabled(DeviceKey.VVM):
+        async_add_entities([NibeExtraDhwButton(coordinator)])
 
 
 class NibeExtraDhwButton(NibeEntity, ButtonEntity):

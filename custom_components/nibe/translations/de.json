@@ -24,9 +24,11 @@
         "title": "NIBE-Optionen",
         "data": {
           "show_diagnostics": "Diagnose-Register anzeigen",
-          "enable_verified_controls": "NIBE-Schreibfunktionen aktivieren (Opt-in; Live-Prüfung erforderlich)",
-          "word_order": "32-Bit-Wortreihenfolge"
-        }
+          "word_order": "32-Bit-Wortreihenfolge",
+          "vvm_write_enabled": "VVM S320 – Schreiben und Lesen",
+          "ers_write_enabled": "ERS10-400 – Schreiben und Lesen"
+        },
+        "description": "Ohne Freigabe liest die Integration nur. Die Schalter auf den Geräteseiten ändern dieselben Einstellungen."
       }
     }
   }

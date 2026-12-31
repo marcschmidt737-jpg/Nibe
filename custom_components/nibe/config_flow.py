@@ -13,8 +13,10 @@ from modbus_connection import ModbusError, ModbusTcpParams
 
 from .const import (
     CONF_ENABLE_VERIFIED_CONTROLS,
+    CONF_ERS_WRITES,
     CONF_SHOW_DIAGNOSTICS,
     CONF_UNIT_ID,
+    CONF_VVM_WRITES,
     CONF_WORD_ORDER,
     DEFAULT_OPTIONS,
     DEFAULT_PORT,
@@ -89,16 +91,20 @@ class NibeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class NibeOptionsFlow(config_entries.OptionsFlow):
-    """Configure diagnostics, verified controls, and 32-bit word order."""
+    """Configure diagnostics, per-device write access and 32-bit word order."""
 
     async def async_step_init(
         self, user_input: dict[str, object] | None = None
     ) -> FlowResult:
         """Save local display and decoding options."""
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            # Keep the local runtime correction when editing the device flags.
+            options = {**self.config_entry.options, **user_input}
+            options.pop(CONF_ENABLE_VERIFIED_CONTROLS, None)
+            return self.async_create_entry(title="", data=options)
 
         current = {**DEFAULT_OPTIONS, **self.config_entry.options}
+        legacy = current.get(CONF_ENABLE_VERIFIED_CONTROLS, False)
         schema = vol.Schema(
             {
                 vol.Required(
@@ -106,8 +112,10 @@ class NibeOptionsFlow(config_entries.OptionsFlow):
                     default=current[CONF_SHOW_DIAGNOSTICS],
                 ): bool,
                 vol.Required(
-                    CONF_ENABLE_VERIFIED_CONTROLS,
-                    default=current[CONF_ENABLE_VERIFIED_CONTROLS],
+                    CONF_VVM_WRITES, default=current.get(CONF_VVM_WRITES, legacy),
+                ): bool,
+                vol.Required(
+                    CONF_ERS_WRITES, default=current.get(CONF_ERS_WRITES, legacy),
                 ): bool,
                 vol.Required(
                     CONF_WORD_ORDER,

@@ -24,9 +24,11 @@
         "title": "NIBE options",
         "data": {
           "show_diagnostics": "Show diagnostic register sensors",
-          "enable_verified_controls": "Enable NIBE write controls (opt-in; live verification required)",
-          "word_order": "32-bit word order"
-        }
+          "word_order": "32-bit word order",
+          "vvm_write_enabled": "VVM S320 – Read and write",
+          "ers_write_enabled": "ERS10-400 – Read and write"
+        },
+        "description": "Leave each device unchecked for read-only access. The switches on the device pages use these same settings."
       }
     }
   }

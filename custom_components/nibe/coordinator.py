@@ -17,9 +17,13 @@ from modbus_connection import ModbusError, ModbusUnit
 
 from .const import (
     CONF_ENABLE_VERIFIED_CONTROLS,
+    CONF_RUNTIME_OFFSET,
     CONF_WORD_ORDER,
     DEFAULT_UPDATE_SECONDS,
     DOMAIN,
+    WRITE_OPTIONS,
+    DeviceKey,
+    RegisterType,
 )
 from .modbus import (
     RegisterDecodeError,
@@ -28,15 +32,16 @@ from .modbus import (
     decode_words,
     read_block,
 )
-from .registers import REGISTERS
+from .registers import REGISTERS, RegisterSpec
 
 LOGGER = logging.getLogger(__name__)
 READ_PLAN = build_read_plan(REGISTERS)
 CONTROL_WRITE_RANGES = {
     56: (0, 2),
+    104: (0, 4),
     119: (1, 24),
     225: (30, 120),
-    697: (0, 1),
+    697: (1, 1),
     1069: (0, 1),
     1070: (0, 1),
     1021: (0, 100),
@@ -50,6 +55,11 @@ CONTROL_WRITE_RANGES = {
     1041: (0, 100),
     1042: (1, 100),
     1043: (0, 10),
+}
+CONTROL_REGISTERS: dict[int, RegisterSpec] = {
+    spec.address: spec
+    for spec in REGISTERS
+    if spec.register_type == RegisterType.HOLDING and spec.address in CONTROL_WRITE_RANGES
 }
 
 
@@ -262,19 +272,26 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
             bool(tracker["ready"]),
         )
 
-    async def async_write_hot_water_mode(self, value: int) -> None:
-        """Write only the verified 0–2 values for holding register 56."""
-        await self.async_write_control_register(56, value)
+    @property
+    def runtime_offset(self) -> int:
+        """Return the absolute local adjustment in hours."""
+        return int(self.entry.options.get(CONF_RUNTIME_OFFSET, 0))
+
+    def writes_enabled(self, device: DeviceKey) -> bool:
+        """Respect the v0.5 opt-in until each device has its own setting."""
+        key = WRITE_OPTIONS.get(device)
+        if key is None:
+            return False
+        options = self.entry.options
+        return options.get(key, options.get(CONF_ENABLE_VERIFIED_CONTROLS, False)) is True
 
     async def async_write_control_register(self, address: int, value: int) -> None:
-        """Write one explicitly enabled, range-limited holding register."""
-        if not self.entry.options.get(CONF_ENABLE_VERIFIED_CONTROLS, False):
-            raise HomeAssistantError("Verified NIBE controls are disabled in options")
-        limits = CONTROL_WRITE_RANGES.get(address)
-        if limits is None:
-            raise HomeAssistantError(f"NIBE holding register {address} is not writable")
-        minimum, maximum = limits
-        if not minimum <= value <= maximum:
+        """Resolve the owner from the holding address for every write."""
+        spec = CONTROL_REGISTERS.get(address)
+        if spec is None or not self.writes_enabled(spec.device):
+            raise HomeAssistantError(f"Writing NIBE holding register {address} is disabled")
+        minimum, maximum = CONTROL_WRITE_RANGES[address]
+        if type(value) is not int or not minimum <= value <= maximum:
             raise HomeAssistantError(
                 f"NIBE holding register {address} requires {minimum}–{maximum}"
             )
@@ -283,7 +300,7 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
         try:
             await self.unit.write_register(address, value)
             readback = await self.unit.read_holding_registers(address, 1)
-        except ModbusError as err:
+        except (ModbusError, OSError, TimeoutError) as err:
             raise HomeAssistantError(
                 f"NIBE holding register {address} write/readback failed"
             ) from err

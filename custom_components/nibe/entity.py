@@ -5,10 +5,30 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DEVICE_MODELS, DEVICE_NAMES, DOMAIN
+from .const import DEVICE_MODELS, DEVICE_NAMES, DOMAIN, DeviceKey
 from .coordinator import NibeCoordinator
 from .modbus import RegisterReading
 from .registers import RegisterSpec
+
+
+class NibeLocalEntity(CoordinatorEntity[NibeCoordinator]):
+    """Local or derived entity on one controller device."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self, coordinator: NibeCoordinator, device: DeviceKey, key: str, name: str
+    ) -> None:
+        super().__init__(coordinator)
+        self.device = device
+        self._attr_name = name
+        self._attr_unique_id = f"{coordinator.entry.entry_id}_{device.value}_{key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{device.value}")},
+            manufacturer="NIBE",
+            model=DEVICE_MODELS[device],
+            name=DEVICE_NAMES[device],
+        )
 
 
 class NibeEntity(CoordinatorEntity[NibeCoordinator]):
@@ -56,6 +76,7 @@ class NibeEntity(CoordinatorEntity[NibeCoordinator]):
             "csv_divisor": self.spec.divisor,
             "raw_words": list(reading.raw_words) if reading else [],
             "raw_value": reading.raw_value if reading else None,
+            "scaled_value": reading.value if reading else None,
             "verification_status": self.spec.verification,
             "verification_note": self.spec.verification_note or None,
             "read_error": reading.error if reading else "No coordinator data",
