@@ -15,7 +15,9 @@ CONF_VVM_WRITES = "vvm_write_enabled"
 CONF_ERS_WRITES = "ers_write_enabled"
 CONF_RUNTIME_OFFSET = "compressor_runtime_offset_hours"
 MAX_RUNTIME_OFFSET = 1_000_000
-VENTILATION_MODES = ("Normal", "Stufe 1", "Stufe 2", "Stufe 3", "Stufe 4")
+VENTILATION_MODES = {0: "Normal", 1: "Stufe 1", 2: "Stufe 2", 3: "Stufe 3", 4: "Stufe 4"}
+HOT_WATER_MODES = {0: "Niedrig", 1: "Mittel", 2: "Hoch", 4: "Smart Control"}
+FILTER_ALARM_CODE = 222
 
 DEFAULT_PORT = 502
 DEFAULT_UNIT_ID = 1
@@ -32,6 +34,7 @@ PLATFORMS = [
     Platform.SWITCH,
     Platform.NUMBER,
     Platform.BUTTON,
+    Platform.IMAGE,
 ]
 
 
@@ -49,10 +52,6 @@ class DeviceKey(StrEnum):
     F2050 = "f2050_6"
     ERS = "ers10_400"
 
-
-WRITE_OPTIONS = {
-    DeviceKey.VVM: CONF_VVM_WRITES,
-}
 
 DEVICE_NAMES = {
     DeviceKey.VVM: "NIBE VVM S320",

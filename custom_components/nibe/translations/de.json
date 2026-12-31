@@ -31,10 +31,9 @@
         "title": "NIBE-Optionen",
         "data": {
           "show_diagnostics": "Diagnose-Register anzeigen",
-          "word_order": "32-Bit-Wortreihenfolge",
-          "vvm_write_enabled": "VVM S320 – Schreiben und Lesen"
+          "word_order": "32-Bit-Wortreihenfolge"
         },
-        "description": "Die Schreibfreigabe gilt nur für die VVM S320. Die ERS10-400 ist immer zum Lesen und Schreiben freigeschaltet."
+        "description": "Die freigegebenen Bedienelemente für VVM S320 und ERS10-400 sind unabhängig von der Diagnoseanzeige verfügbar."
       },
       "runtime": {
         "title": "Verdichterbetriebszeit korrigieren",

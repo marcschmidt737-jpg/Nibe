@@ -15,11 +15,12 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
-    VENTILATION_MODES,
     CONF_SHOW_DIAGNOSTICS,
     DEVICE_MODELS,
     DEVICE_NAMES,
     DOMAIN,
+    HOT_WATER_MODES,
+    VENTILATION_MODES,
     DeviceKey,
 )
 from .coordinator import NibeCoordinator
@@ -39,7 +40,10 @@ DEVICE_CLASSES = {
 }
 ENUM_STATES = {
     "ventilation_mode": VENTILATION_MODES,
-    "dhw_diverter_qn10": ("Heizung", "Brauchwasser"),
+    "hot_water_mode": HOT_WATER_MODES,
+    "dhw_diverter_qn10": {0: "Heizung", 1: "Brauchwasser"},
+    "compressor_status_raw": {20: "Standby", 40: "Abtauung", 60: "Heizbetrieb"},
+    "frost_protection": {0: "Inaktiv", 1: "Aktiv"},
 }
 STATE_CLASSES = {
     "measurement": SensorStateClass.MEASUREMENT,
@@ -60,7 +64,7 @@ async def async_setup_entry(
         for spec in REGISTERS
         if (show_diagnostics or not spec.diagnostic)
         and spec.key not in {"max_compressor_frequency_heating", "extra_dhw_active", "additional_heat_steps"}
-        and not (spec.key in NUMBER_KEYS and coordinator.writes_enabled(spec.device))
+        and spec.key not in NUMBER_KEYS
     ]
     entities.append(NibeThermalEnergyLastHourSensor(coordinator))
     entities.append(NibeCurrentCopSensor(coordinator))
@@ -80,6 +84,16 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
         if spec.device_class:
             self._attr_device_class = DEVICE_CLASSES.get(spec.device_class)
         self._attr_native_unit_of_measurement = spec.unit
+        if spec.unit == "kWh":
+            self._attr_icon = "mdi:flash"
+        elif spec.key == "flow_bf1":
+            self._attr_suggested_display_precision = 1
+        elif spec.key == "extra_dhw_minutes":
+            self._attr_icon = "mdi:timer-outline"
+        elif spec.key == "f2050_fan_speed_candidate_1968":
+            self._attr_icon = "mdi:fan"
+        elif spec.key == "frost_protection":
+            self._attr_icon = "mdi:snowflake"
         if spec.state_class:
             self._attr_state_class = STATE_CLASSES.get(spec.state_class)
         self._attr_entity_registry_visible_default = True
@@ -88,22 +102,38 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
         )
 
     @property
+    def available(self) -> bool:
+        """A missing timer in a valid snapshot is idle. Read failures stay unavailable."""
+        if self.spec.key == "extra_dhw_minutes" and self.reading is None:
+            return self.coordinator.last_update_success and self.coordinator.data is not None
+        return super().available
+
+    @property
     def native_value(self) -> int | float | str | None:
         """Unknown enum values retain their raw code in attributes."""
         reading = self.reading
-        if reading is None or reading.value is None:
+        if self.spec.key == "extra_dhw_minutes" and reading is None:
+            return "Inaktiv"
+        if reading is None or reading.error:
             return None
+        if self.spec.key == "extra_dhw_minutes":
+            if reading.value in (None, 0, 65535):
+                return "Inaktiv"
+            return f"{reading.value} min"
+        if reading.value is None:
+            return None
+        if self.spec.key == "f2050_fan_speed_candidate_1968":
+            return int(reading.value) * 10
         modes = ENUM_STATES.get(self.spec.key)
         if modes is not None:
-            code = int(reading.value)
-            return modes[code] if 0 <= code < len(modes) else None
+            return modes.get(int(reading.value))
         return reading.value
 
     @property
     def options(self) -> list[str] | None:
         """Share enum labels with the writable selector where applicable."""
         modes = ENUM_STATES.get(self.spec.key)
-        return list(modes) if modes else None
+        return list(modes.values()) if modes else None
 
 
 def _corrected_hours(coordinator: NibeCoordinator) -> int | None:
@@ -150,7 +180,7 @@ class NibeAverageRuntimeSensor(NibeLocalEntity, SensorEntity):
         super().__init__(
             coordinator, DeviceKey.F2050,
             "average_runtime_today" if today else "average_runtime",
-            "Ø Verdichterlaufzeit heute" if today else "Ø Verdichterlaufzeit",
+            "Verdichter Laufzeit heute Ø" if today else "Verdichter Laufzeit Ø",
         )
         self._today = today
 
@@ -181,7 +211,7 @@ class NibeAverageRuntimeSensor(NibeLocalEntity, SensorEntity):
         hours, starts = values
         minutes = (hours * 120 + starts) // (2 * starts)
         whole_hours, remainder = divmod(minutes, 60)
-        return f"{whole_hours}:{remainder:02d}"
+        return f"{whole_hours}h {remainder:02d}min"
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
@@ -206,7 +236,8 @@ class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], Sensor
     """Add heating and domestic-hot-water energy from the NIBE energy log."""
 
     _attr_has_entity_name = True
-    _attr_name = "Erzeugte thermische Energie letzte Stunde"
+    _attr_name = "Energy log - Energie gesamt letzte Stunde"
+    _attr_icon = "mdi:flash"
     _attr_native_unit_of_measurement = "kWh"
     _attr_entity_registry_visible_default = True
 
@@ -338,7 +369,7 @@ class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
     def extra_state_attributes(self) -> dict[str, object]:
         """Expose the verified calculation and its inputs."""
         return {
-            "calculation": "Thermische Leistung aktuell / Elektrische Leistung aktuell",
+            "calculation": "Aktuelle thermische Leistung / Aktuelle elektrische Leistung",
             "source_registers": {"thermal_power": 1806, "electrical_power": 2305},
             "verification_status": "confirmed",
             "last_successful_coordinator_update": (

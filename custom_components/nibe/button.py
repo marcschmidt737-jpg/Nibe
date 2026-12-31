@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DeviceKey
 from .coordinator import NibeCoordinator
-from .entity import NibeEntity
+from .entity import NibeEntity, NibeLocalEntity
 from .registers import REGISTERS_BY_KEY
 
 
@@ -19,10 +19,37 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up the one-shot extra domestic-hot-water button when enabled."""
+    """Set up manual actions on their respective devices."""
     coordinator: NibeCoordinator = entry.runtime_data.coordinator
-    if coordinator.writes_enabled(DeviceKey.VVM):
-        async_add_entities([NibeExtraDhwButton(coordinator)])
+    async_add_entities([NibeExtraDhwButton(coordinator), NibeFilterResetButton(coordinator)])
+
+
+class NibeFilterResetButton(NibeLocalEntity, ButtonEntity):
+    """Offer the native press action only for a filter reminder."""
+
+    _attr_icon = "mdi:air-filter"
+
+    def __init__(self, coordinator: NibeCoordinator) -> None:
+        super().__init__(
+            coordinator, DeviceKey.ERS, "filter_alarm_reset", "Alarm Filterwechsel zurücksetzen"
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.filter_reset_available
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """Make the scope and current guard visible in Home Assistant."""
+        return {
+            "alarm_registers": self.coordinator.alarm_codes,
+            "reset_scope": "Allgemeiner Alarmreset H22, nur bei Filtermeldung 222",
+            "verification_status": "probable",
+        }
+
+    async def async_press(self) -> None:
+        """Request one guarded reset pulse without changing the filter interval."""
+        await self.coordinator.async_reset_filter_alarm()
 
 
 class NibeExtraDhwButton(NibeEntity, ButtonEntity):

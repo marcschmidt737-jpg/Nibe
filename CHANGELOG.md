@@ -139,6 +139,33 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 
 - Zugriffsschalter, Freigabeoption und doppelte Diagnoseanzeigen entfallen. Sollwerte und Filterintervall lassen sich direkt bearbeiten. H1043 für die minimale Fortlufttemperatur ist vollständig entfernt. Die Bypasstemperatur H1044 bleibt als regulärer, nur lesbarer Sensor sichtbar.
 
+## v0.8.0 — Heizkurve, Warmwasser und Filterwechsel
+
+### Hinweise zum Update
+
+- Die VVM-Bedienelemente stehen nach dem Update auch dann bereit, wenn „Schreiben und Lesen“ bisher ausgeschaltet war. Der Freigabeschalter und die zugehörige Option entfallen. Installation, Neustart und Abfragen senden keine Befehle an die Heizung.
+- Die bisherigen Sensoren für Heizkurve und Parallelverschiebung werden durch Zahleneingaben ersetzt. Automationen und Dashboards, die auf die alten Sensoren oder das Eingabefeld für die Brauchwasserdauer zugreifen, müssen angepasst werden. Die lokale Stundenkorrektur bleibt erhalten.
+
+### VVM S320
+
+- „Heizkurve“ akzeptiert 0 bis 15 und „Heizkurve Offset“ −10 bis +10. Die Bildentität zeigt Außenlufttemperatur, Vorlauf-Sollwert des Reglers und die Verschiebung der Linie. Bei Kurve 0 liest sie sieben eigene Punkte. Die Werkskurven 1 bis 15 sind als Näherung markiert. Die README enthält eine Bildkarte zum Einfügen.
+- Die beiden PV-Schalter und der Taster für mehr Brauchwasser sind dauerhaft verfügbar. Der Taster sendet pro Druck einmal 1. „Mehr Brauchwasser Restdauer“ zeigt unter Diagnose die verbleibenden Minuten mit einem Timersymbol oder „Inaktiv“ an. H225 kann nicht mehr beschrieben werden.
+- „Warmwasserkomfort“ zeigt im Sensor und in der Auswahl Niedrig, Mittel, Hoch und Smart Control an. Der Reglerwert 4 bleibt beim Wechsel an der Anlage sichtbar. Eine Einstellung 3 wird nicht angeboten.
+- „BT5 Brauchwasserstart“ und „Frostschutz Status“ kommen als lesbare Sensoren hinzu. „BF1 Volumenstromsensor“ zeigt eine Nachkommastelle. Der Unterzähler heißt „Elektrische Leistung Inneneinheit aktuell“.
+- Die Diagnosewerte für die Betriebsmodi beider Umwälzpumpen sowie die zusätzlichen Rohwerte H694 und I1129 entfallen.
+
+### F2050-6
+
+- Die Namen der fünf Kältekreissensoren beginnen mit BT12, BT14, BT15, BT16 oder BP4. „Verdichter Frequenz aktuell“ und „Verdichter Frequenz angefordert“ sowie „Aktuelle elektrische Leistung“ und „Aktuelle thermische Leistung“ stehen beim Sortieren jeweils zusammen.
+- Die bisherigen stündlichen Wärmemengen, ihr Gesamtwert, die beiden Wärmemengenzähler und beide stündlichen Verbrauchswerte beginnen mit „Energy log - “. Der anhand der Betreiberhistorie zugeordnete PV-Wärmemengenzähler I2180 wechselt von der VVM-Diagnose auf die F2050-6 und heißt „Energy Log - Energie durch PV erzeugt“. Alle acht Anzeigen verwenden ein Blitzsymbol.
+- „Ventilatorstufe“ erscheint als Sensor in Prozent mit 10 % pro Stufe. „Verdichterstatus Detail“ zeigt unter Diagnose Standby (20), Abtauung (40) und Heizbetrieb (60).
+- „Verdichter Laufzeit Ø“ und „Verdichter Laufzeit heute Ø“ zeigen Stunden und Minuten als `1h 15min` bzw. `1h 00min`. Die Berechnung und das Zahlenattribut `average_minutes` bleiben erhalten.
+
+### ERS10-400
+
+- Alle bisherigen Funktionen einschließlich der Lüftungsstufen sind vom Betreiber getestet und freigegeben.
+- Der neue Taster „Alarm Filterwechsel zurücksetzen“ bietet die Aktion „Drücken“ bei alleiniger Meldung 222. Da H22 ein allgemeiner Alarmreset ist, liest die Integration I1975 und I1976 vor jedem der beiden Schritte erneut. Eine fehlende oder abweichende Rückmeldung sperrt den Vorgang. Das Filterintervall bleibt unverändert. Die Wirkung des Tasters muss beim nächsten Filterwechsel an der Anlage geprüft werden.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.

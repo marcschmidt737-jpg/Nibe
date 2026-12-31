@@ -105,22 +105,19 @@ class NibeOptionsFlow(config_entries.OptionsFlow):
         )
 
     async def async_step_settings(self, user_input: dict | None = None) -> FlowResult:
-        """Change only the VVM permission, diagnostics and word order."""
+        """Change diagnostics and word order, dropping legacy permission flags."""
         if user_input is not None:
             options = {**self.config_entry.options, **user_input}
             options.pop(CONF_ENABLE_VERIFIED_CONTROLS, None)
             options.pop(CONF_ERS_WRITES, None)
+            options.pop(CONF_VVM_WRITES, None)
             return self.async_create_entry(title="", data=options)
 
         current = {**DEFAULT_OPTIONS, **self.config_entry.options}
-        legacy = current.get(CONF_ENABLE_VERIFIED_CONTROLS, False)
         schema = vol.Schema(
             {
                 vol.Required(
                     CONF_SHOW_DIAGNOSTICS, default=current[CONF_SHOW_DIAGNOSTICS]
-                ): bool,
-                vol.Required(
-                    CONF_VVM_WRITES, default=current.get(CONF_VVM_WRITES, legacy)
                 ): bool,
                 vol.Required(
                     CONF_WORD_ORDER, default=current[CONF_WORD_ORDER]

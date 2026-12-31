@@ -21,12 +21,9 @@ async def async_setup_entry(
 ) -> None:
     """Expose the permitted controller settings."""
     coordinator: NibeCoordinator = entry.runtime_data.coordinator
-    entities: list[NumberEntity] = []
-    for key in NUMBER_KEYS:
-        spec = REGISTERS_BY_KEY[key]
-        if coordinator.writes_enabled(spec.device):
-            entities.append(NibeRegisterNumber(coordinator, spec))
-    async_add_entities(entities)
+    async_add_entities([
+        NibeRegisterNumber(coordinator, REGISTERS_BY_KEY[key]) for key in NUMBER_KEYS
+    ])
 
 
 class NibeRegisterNumber(NibeEntity, NumberEntity):
@@ -41,6 +38,10 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
         super().__init__(coordinator, spec)
         self._attr_native_min_value, self._attr_native_max_value = CONTROL_WRITE_RANGES[spec.address]
         self._attr_native_unit_of_measurement = spec.unit
+        if spec.key == "heating_curve":
+            self._attr_icon = "mdi:chart-line"
+        elif spec.key == "heating_curve_offset":
+            self._attr_icon = "mdi:plus-minus"
 
     @property
     def native_value(self) -> float | None:

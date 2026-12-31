@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
@@ -17,12 +18,13 @@ from homeassistant.util import dt as dt_util
 from modbus_connection import ModbusError, ModbusUnit
 
 from .const import (
-    CONF_ENABLE_VERIFIED_CONTROLS,
     CONF_RUNTIME_OFFSET,
     CONF_WORD_ORDER,
     DEFAULT_UPDATE_SECONDS,
     DOMAIN,
-    WRITE_OPTIONS,
+    FILTER_ALARM_CODE,
+    HOT_WATER_MODES,
+    VENTILATION_MODES,
     DeviceKey,
     RegisterType,
 )
@@ -33,15 +35,17 @@ from .modbus import (
     decode_words,
     read_block,
 )
-from .registers import REGISTERS, RegisterSpec
+from .registers import CURVE_LIMITS, CURVE_POINTS, REGISTERS, RegisterSpec
 
 LOGGER = logging.getLogger(__name__)
-READ_PLAN = build_read_plan(REGISTERS)
+READ_PLAN = build_read_plan(REGISTERS) + build_read_plan(CURVE_LIMITS)
+CUSTOM_CURVE_PLAN = build_read_plan(CURVE_POINTS)
+ALARM_RESET_REGISTER = 22
+CONTROL_MODES = {56: HOT_WATER_MODES, 104: VENTILATION_MODES}
 CONTROL_WRITE_RANGES = {
-    56: (0, 2),
-    104: (0, 4),
+    26: (0, 15),
+    30: (-10, 10),
     119: (1, 24),
-    225: (30, 120),
     697: (1, 1),
     1069: (0, 1),
     1070: (0, 1),
@@ -59,7 +63,9 @@ CONTROL_WRITE_RANGES = {
 CONTROL_REGISTERS: dict[int, RegisterSpec] = {
     spec.address: spec
     for spec in REGISTERS
-    if spec.register_type == RegisterType.HOLDING and spec.address in CONTROL_WRITE_RANGES
+    if spec.register_type == RegisterType.HOLDING
+    and spec.device in (DeviceKey.VVM, DeviceKey.ERS)
+    and (spec.address in CONTROL_WRITE_RANGES or spec.address in CONTROL_MODES)
 }
 
 
@@ -104,6 +110,7 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
     ) -> None:
         self.entry = entry
         self.unit = unit
+        self._filter_reset_lock = asyncio.Lock()
         self._runtime_store = Store(
             hass, 1, f"{DOMAIN}_{entry.entry_id}_daily_runtime"
         )
@@ -124,7 +131,9 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
         successful_blocks = 0
         word_order = self.entry.options.get(CONF_WORD_ORDER, "little")
 
-        for block in READ_PLAN:
+        for block in READ_PLAN + CUSTOM_CURVE_PLAN:
+            if block in CUSTOM_CURVE_PLAN and readings["heating_curve"].value != 0:
+                continue
             block_name = f"{block.register_type.value}:{block.start}+{block.count}"
             try:
                 words = await read_block(self.unit, block)
@@ -252,36 +261,88 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
         """Return the absolute local adjustment in hours."""
         return int(self.entry.options.get(CONF_RUNTIME_OFFSET, 0))
 
-    def writes_enabled(self, device: DeviceKey) -> bool:
-        """ERS controls are always available. Only VVM has an access switch."""
-        if device == DeviceKey.ERS:
-            return True
-        key = WRITE_OPTIONS.get(device)
-        if key is None:
-            return False
-        options = self.entry.options
-        return options.get(key, options.get(CONF_ENABLE_VERIFIED_CONTROLS, False)) is True
+    @property
+    def alarm_codes(self) -> dict[str, int]:
+        """Only report alarm numbers read successfully in this snapshot."""
+        codes: dict[str, int] = {}
+        if self.data is not None and self.last_update_success:
+            for key in ("alarm_number", "alarm_number_general"):
+                reading = self.data.readings.get(key)
+                if (
+                    reading is not None
+                    and not reading.error
+                    and reading.raw_value is not None
+                    and reading.raw_value >= 0
+                ):
+                    codes[str(reading.spec.address)] = reading.raw_value
+        return codes
+
+    @staticmethod
+    def _only_filter_alarm(codes: tuple[int, ...]) -> bool:
+        """Both alarm slots must be present, with no other alarm code."""
+        return (
+            len(codes) == 2
+            and FILTER_ALARM_CODE in codes
+            and all(code in (0, FILTER_ALARM_CODE) for code in codes)
+        )
+
+    @property
+    def filter_reset_available(self) -> bool:
+        """The generic reset must never be exposed as an unrestricted action."""
+        return self._only_filter_alarm(tuple(self.alarm_codes.values()))
+
+    async def async_reset_filter_alarm(self) -> None:
+        """Pulse H22 only for an isolated filter reminder. Never retry a reset."""
+        if self._filter_reset_lock.locked() or not self.filter_reset_available:
+            raise HomeAssistantError(
+                "Filterreset gesperrt. Es muss ausschließlich die Filtermeldung 222 "
+                "anstehen und es darf kein Reset laufen."
+            )
+        async with self._filter_reset_lock:
+            try:
+                # Match the NIBE reset edge used by Home Assistant. Recheck
+                # directly before each write, even on a service call.
+                for value in (0, 1):
+                    codes = await self.unit.read_input_registers(1975, 2)
+                    if not self._only_filter_alarm(tuple(codes)):
+                        raise HomeAssistantError(
+                            "Reset gestoppt. I1975 und I1976 melden keinen eindeutigen Filteralarm 222."
+                        )
+                    await self.unit.write_register(ALARM_RESET_REGISTER, value)
+            except (ModbusError, OSError, TimeoutError) as err:
+                raise HomeAssistantError(
+                    "Filterreset nicht bestätigt. Bitte die Alarme am Regler prüfen."
+                ) from err
+            finally:
+                await self.async_request_refresh()
 
     async def async_write_control_register(self, address: int, value: int) -> None:
-        """Resolve the owner from the holding address for every write."""
-        spec = CONTROL_REGISTERS.get(address)
-        if spec is None or not self.writes_enabled(spec.device):
+        """Allow only explicitly supported holding addresses and values."""
+        if type(address) is not int or address not in CONTROL_REGISTERS:
             raise HomeAssistantError(f"Writing NIBE holding register {address} is disabled")
-        minimum, maximum = CONTROL_WRITE_RANGES[address]
-        if type(value) is not int or not minimum <= value <= maximum:
-            raise HomeAssistantError(
-                f"NIBE holding register {address} requires {minimum}–{maximum}"
-            )
+        if type(value) is not int:
+            raise HomeAssistantError("NIBE controls require an integer")
+        if address in CONTROL_MODES:
+            if value not in CONTROL_MODES[address]:
+                raise HomeAssistantError(f"Invalid NIBE mode {value} for register {address}")
+        else:
+            minimum, maximum = CONTROL_WRITE_RANGES[address]
+            if not minimum <= value <= maximum:
+                raise HomeAssistantError(
+                    f"NIBE holding register {address} requires {minimum}–{maximum}"
+                )
 
         LOGGER.info("Writing NIBE holding register %s value %s", address, value)
         try:
-            await self.unit.write_register(address, value)
+            # Negative s8 offsets are sign-extended to one Modbus word.
+            await self.unit.write_register(address, value & 0xFFFF)
             readback = await self.unit.read_holding_registers(address, 1)
-        except (ModbusError, OSError, TimeoutError) as err:
+            actual, _ = decode_words(CONTROL_REGISTERS[address], tuple(readback))
+        except (ModbusError, OSError, TimeoutError, RegisterDecodeError) as err:
             raise HomeAssistantError(
                 f"NIBE holding register {address} write/readback failed"
             ) from err
-        if len(readback) != 1 or readback[0] != value:
+        if actual != value:
             raise HomeAssistantError(
                 f"NIBE holding register {address} readback did not match"
             )

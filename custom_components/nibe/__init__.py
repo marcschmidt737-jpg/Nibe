@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from modbus_connection import ModbusTcpParams
 from homeassistant.components.modbus import async_get_unit
 
-from .const import CONF_RUNTIME_OFFSET, CONF_UNIT_ID, DOMAIN, PLATFORMS, DeviceKey
+from .const import CONF_RUNTIME_OFFSET, CONF_UNIT_ID, DOMAIN, PLATFORMS
 from .coordinator import NibeCoordinator
 from .registers import NUMBER_KEYS, REGISTERS_BY_KEY
 
@@ -77,11 +77,16 @@ def _remove_retired_entities(hass: HomeAssistant, entry: NibeConfigEntry) -> Non
         ("number", "holding_1043_ers_min_exhaust_temperature"),
         ("number", "f2050_6_runtime_offset"),
         ("switch", "ers10_400_write_enabled"),
+        ("switch", "vvm_s320_write_enabled"),
+        ("number", "holding_225_extra_dhw_minutes"),
+        ("sensor", "holding_783_heating_pump_mode"),
+        ("sensor", "holding_799_dhw_pump_mode"),
+        ("sensor", "holding_694_hot_water_comfort_raw"),
+        ("sensor", "input_1129_dhw_comfort_mode_raw"),
     }
     for key in NUMBER_KEYS:
         spec = REGISTERS_BY_KEY[key]
-        if spec.device == DeviceKey.ERS:
-            obsolete.add(("sensor", f"holding_{spec.address}_{key}"))
+        obsolete.add(("sensor", f"holding_{spec.address}_{key}"))
 
     retired = {(domain, f"{entry.entry_id}_{suffix}") for domain, suffix in obsolete}
     registry = er.async_get(hass)

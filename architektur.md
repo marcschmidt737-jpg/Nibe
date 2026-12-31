@@ -1,4 +1,4 @@
-# Architektur der NIBE-Integration v0.7.0
+# Architektur der NIBE-Integration v0.8.0
 
 ## Verbindung und Geräte
 
@@ -11,17 +11,18 @@ Jeder Eintrag enthält einen Coordinator in `runtime_data`. Die Plattformen teil
 | Datei | Aufgabe |
 | --- | --- |
 | `__init__.py`, `manifest.json` | Abhängigkeit von Modbus, Aufbau, Plattformimport außerhalb der Ereignisschleife, Entladen und Optionsänderungen |
-| `config_flow.py`, `const.py` | Verbindung, Geräte, Standardwerte, Checkboxen und gemeinsame Zustandsbezeichnungen |
+| `config_flow.py`, `const.py` | Verbindung, Geräte, Standardwerte, Diagnoseoption und gemeinsame Zustandsbezeichnungen |
 | `registers.py`, `modbus.py` | Registerdefinitionen, Breite, Leseplan, Typen, Vorzeichen und Skalierung |
-| `coordinator.py` | Gemeinsames Lesen, Fehler je Block, Energieverlauf, Schreibfreigabe, Grenzen und Rücklesen |
+| `coordinator.py` | Gemeinsames Lesen, Fehler je Block, Tageszähler, Alarmprüfung, Grenzen und Rücklesen |
 | `entity.py` | Gerätezuordnung, lokale und registergebundene Entitäten, Rohdaten und Prüfstatus |
 | `sensor.py`, `binary_sensor.py` | Messwerte, Enum-Anzeigen, Zustände, Filteralarm und Berechnungen |
 | `number.py`, `select.py`, `switch.py`, `button.py` | Lokale Konfiguration, Sollwerte, Moduswahl und Einmalaktion |
+| `image.py` | Heizkurvenbild aus demselben Messstand, lokale SVG-Ausgabe ohne Fremdskripte |
 | `strings.json`, `translations/`, `brand/` | Einrichtungstexte, deutsche und englische Optionen, Icon und Logo |
 
 ## Leseplan und Fehlerverhalten
 
-1. Die Liste `REGISTERS` definiert 75 aktive Quellen. Die [vollständige Matrix](registermatrix.csv) dient als Nachweis. Sie wird zur Laufzeit nicht geladen.
+1. Die Liste `REGISTERS` definiert 73 reguläre Quellen. `CURVE_LIMITS` ergänzt zwei Vorlaufgrenzen. Nur bei Kurve 0 folgt ein eigener Leseblock `CURVE_POINTS` mit den sieben Stützpunkten. H22 wird ausschließlich beim manuellen Filterreset angesprochen. Die [vollständige Matrix](registermatrix.csv) dient als Nachweis. Sie wird zur Laufzeit nicht geladen.
 2. Der Leseplan sortiert nach Registertyp und Adresse. Benachbarte Wörter bilden Blöcke von höchstens 120 Wörtern. Zwischenräume werden übersprungen. 32-Bit-Werte belegen zwei Wörter.
 3. Der Coordinator liest alle 30 Sekunden. Er erhält die Rohwörter, bildet den vorzeichenrichtigen Zahlenwert und wendet erst dann den Divisor an. Bei 8-Bit-Werten zählt das niedrige Byte. Bei 32-Bit-Werten ist das niedrigere Wort zuerst die bestätigte Voreinstellung. [Hinweise zum Abfrageintervall](https://contributors.home-assistant.io/core/quality-scale/appropriate-polling/)
 4. Falsche Blocklängen und Übertragungsfehler betreffen den jeweiligen Block. Bekannte ungültige Rohwerte sperren die einzelne Quelle. Wenn kein Block erfolgreich ist, meldet der Coordinator `UpdateFailed`. Die nächste Abfrage nutzt wieder die gemeinsame Modbus-Unit.
@@ -33,35 +34,45 @@ Jeder Eintrag enthält einen Coordinator in `runtime_data`. Die Plattformen teil
 | --- | --- |
 | `show_diagnostics` | Aktiv. Zeigt zusätzliche Rohwerte und lesbare Einstellungen. |
 | `word_order` | `little`. Betrifft nur die Reihenfolge der zwei Wörter eines 32-Bit-Werts. |
-| `vvm_write_enabled` | Bei neuen Einträgen aus. VVM-Schalter und Checkbox im Optionsdialog ändern dieselbe Einstellung. Die ERS10-400 hat keine umschaltbare Freigabe. |
 | `compressor_runtime_offset_hours` | 0 h. Die Eingabe akzeptiert ganze Stunden von 0 bis 1.000.000. Der Betrag wird pro Eintrag gespeichert und nur in Home Assistant verrechnet. |
 
-Die VVM übernimmt eine ältere globale Freigabe, solange kein gerätespezifischer Wert gesetzt ist. Die frühere ERS-Option bleibt wirkungslos. Änderungen an VVM-Freigabe, Diagnose oder Wortreihenfolge laden die Plattformen neu. Eine reine Korrektur benachrichtigt die Entitäten sofort ohne erneutes Lesen.
+Frühere Schreiboptionen für VVM und ERS bleiben wirkungslos und entfallen beim Speichern der Einstellungen. Änderungen an Diagnose oder Wortreihenfolge laden die Plattformen neu. Eine reine Korrektur benachrichtigt die Entitäten sofort ohne erneutes Lesen.
 
 Die Integration verwendet den [Optionsdialog von Home Assistant](https://contributors.home-assistant.io/core/integrations/options-flow/). Im Zweig „Korrektur Verdichterbetriebszeit“ startet das Stundenfeld leer. OK legt den Entwurf nur im laufenden Dialog ab. „Ja“ übernimmt den absoluten Wert in die aktuellen Optionen. „Abbrechen“ verwirft den Entwurf und öffnet ein leeres Feld. Eine bestehende Korrektur bleibt bei Installation oder Abbruch erhalten.
 
 ## Zulässige Schreibbefehle
 
-Die VVM-Freigabe bestimmt, ob ihre Bedienelemente geladen werden. Die ERS bietet ihre zwölf freigegebenen Register immer zur Bedienung an. Die zentrale Schreibmethode prüft vor jedem Befehl Adresse, Geräteberechtigung und ganzzahlige Grenzen. Die F2050-6 hat keinen Modbus-Schreibzugriff.
+VVM und ERS stellen die nachfolgenden Einstellungen unabhängig von der Diagnoseoption bereit. Die zentrale Schreibmethode akzeptiert ausschließlich die festgelegten Holding-Adressen und Ganzzahlen. Für die beiden Auswahlfelder sind die Codes explizit hinterlegt. Die F2050-6 hat keinen Modbus-Schreibzugriff.
 
 | Gerät | Holding-Register | Zulässige Werte |
 | --- | --- | --- |
-| VVM S320 | 56 Warmwasserkomfort | 0 Klein, 1 Mittel, 2 Groß |
-| VVM S320 | 225 Dauer, 697 Mehr Brauchwasser | 30–120 Minuten, einmalig 1 pro Tastendruck |
+| VVM S320 | 26 Heizkurve, 30 Heizkurve Offset | 0 bis 15 und −10 bis +10 |
+| VVM S320 | 56 Warmwasserkomfort | 0 Niedrig, 1 Mittel, 2 Hoch, 4 Smart Control |
+| VVM S320 | 697 Mehr Brauchwasser | Einmalig 1 pro Tastendruck. H225 ist die nur lesbare Restdauer. |
 | VVM S320 | 1069 und 1070 PV-Einfluss | 0 oder 1 |
 | ERS10-400 | 104 Ventilationsstufe | 0 Normal, 1 bis 4 für Stufe 1 bis 4 |
 | ERS10-400 | 119 Filterintervall | 1–24 Monate |
 | ERS10-400 | 1021–1024 und 1038–1041 | 0–100 % für Stufe 4 bis 1 in absteigender Reihenfolge |
 | ERS10-400 | 1025 und 1042 | 1–100 % für Normalbetrieb |
 
-Ein Bedienvorgang schreibt ein einzelnes Register. Nach dem Schreiben liest die Integration genau diese Adresse zurück und fordert bei Übereinstimmung eine Aktualisierung an. Ein Fehler oder eine Abweichung führt zu einer Fehlermeldung. Die Integration wiederholt die Aktion nicht. Der Regler kann den Wert trotz Fehler bereits übernommen haben. Vor einem weiteren Tastendruck ist der Zustand am Gerät zu prüfen. Einrichtung, Polling, Neustart und Änderung einer Freigabe senden keine Schreibbefehle.
+Jede Einstellung belegt ein Wort. H30 wird bei negativen Werten mit Vorzeichenerweiterung als 16-Bit-Wort übertragen. Das Rücklesen nutzt denselben Decoder wie der reguläre Leseplan. Bei H30 entspricht −2 dem Wort `0xFFFE`. Das niederwertige Byte genügt für den Vergleich. Nach erfolgreicher Prüfung fordert die Integration eine Aktualisierung an. Sie wiederholt keine Befehle. Bei Abweichungen vor einer erneuten Bedienung zuerst am Gerät nachsehen. Einrichtung, Polling, Neustart und Änderung der Optionen senden keine Schreibbefehle.
+
+### Filterreset als Sonderfall
+
+H22 fehlt bewusst in der allgemeinen Schreibfreigabe. Der ERS-Taster nutzt eine eigene Methode mit Sperre gegen parallele Aufrufe. Er verlangt einen erfolgreichen Messstand mit zwei gültigen Alarmnummern, mindestens einmal 222 und sonst nur 0 oder 222. Vor jedem der beiden Impulswerte 0 und 1 liest die Methode I1975 und I1976 erneut und bricht bei Abweichung ab. Danach fordert sie eine Aktualisierung an. Die Register liefern keine vollständige Alarmliste. Der allgemeine Reset ist deshalb nur nach Sichtprüfung der Anlage sinnvoll. Es gibt keine automatische Quittierung. [Impulsfolge im HA-NIBE-Modul](https://raw.githubusercontent.com/home-assistant/core/dev/homeassistant/components/nibe_heatpump/button.py)
+
+### Heizkurve als Bildentität
+
+`NibeHeatingCurveImage` verbindet [ImageEntity](https://contributors.home-assistant.io/core/entities/image/) mit der vorhandenen VVM-Gerätezuordnung. Die Grafik wird bei einer Bildanfrage lokal als SVG erzeugt. Ihr Zeitstempel ändert sich bei geänderten Eingangsdaten. I1 markiert die Außentemperatur und I1017 den Sollwert aus dem Regler. Fehlt einer dieser Messwerte, entfällt der jeweilige Marker. Fehlen Kurvennummer, Offset oder erforderliche eigene Kurvenpunkte, bleibt das Bild nicht verfügbar.
+
+Die Werkskurven sind eine ausdrücklich gekennzeichnete **Näherung**. Für Kurve 9 zeigt das [VVM-Handbuch](https://assetstore.nibe.se/hcms/v2.3/entity/document/875878/storage/ODc1ODc4LzAvbWFzdGVy#page=32) bei außen 0 °C und Offset 0 etwa 41 °C Vorlauf. Für die Vorschau wird die Steigung von einem angenommenen Bezugspunkt 20/20 °C proportional auf die anderen Kurven übertragen. Das ergibt `20 + (20 − BT1) × 21/20 × Kurve/9`. Für Kurve 0 interpoliert die Darstellung stattdessen zwischen den sieben eigenen Vorgaben, außerhalb der Stützstellen gilt der jeweilige Randwert. Anschließend kommen 2,5 °C je Offset-Schritt hinzu. Die Grafik begrenzt beide Linien mit H34 und H38, sofern gültig. Die Gerätesteuerung verwendet keine Ergebnisse dieser Modellrechnung.
 
 ## Abgeleitete Werte und Speicherung
 
 - Die bestehende Verdichterbetriebszeit bleibt unangetastet. Die Korrektur addiert den gespeicherten Betrag genau einmal zur Anzeige. Die korrigierte Entität vermeidet die Zählerklasse `total_increasing`, da eine manuelle Verringerung sonst als Zählerneustart erscheinen könnte.
 - Die F2050-6 zeigt vorhandene Energiezähler I3821 und I3823 direkt in kWh. Beide verwenden `total_increasing`. Für den aktuellen COP bleiben I1806 und I2305 maßgeblich.
 - „COP Langzeit“ auf der F2050-6 nutzt I3821 ÷ I3823 aus einer gemeinsamen Abfrage. Der Verbrauch muss positiv sein. Das alte Verfahren über I2166 und die beiden lokalen Energiezähler entfällt. Alte Daten im Energieverlaufsspeicher werden nicht weiter ausgewertet.
-- `nibe_<entry_id>_daily_runtime` speichert den Tagesbeginn sowie die letzten gültigen Stunden und Starts. Erste gültige Messung, lokaler Tageswechsel, Wortwechsel oder Zählerrückgang setzen den Bezugspunkt. Es wird nur bei Änderung gespeichert. Ein fehlender Messwert lässt den gespeicherten Stand unberührt. Die Korrektur gilt ausschließlich für die Gesamtbetriebszeit und deren Mittelwert. Beide Mittelwerte zeigen `h:mm` und bieten `average_minutes` für Automationen an.
-- Bei der Einrichtung werden ausschließlich veraltete Entitäten dieses Eintrags anhand von Plattform und eindeutiger ID aus der Registry entfernt. Verschobene Energiezähler und der Langzeit-COP behalten ihre IDs. Die ehemaligen ERS-Diagnosekopien werden entfernt, die Eingabeentitäten derselben Register bleiben erhalten.
+- `nibe_<entry_id>_daily_runtime` speichert den Tagesbeginn sowie die letzten gültigen Stunden und Starts. Erste gültige Messung, lokaler Tageswechsel, Wortwechsel oder Zählerrückgang setzen den Bezugspunkt. Es wird nur bei Änderung gespeichert. Ein fehlender Messwert lässt den gespeicherten Stand unberührt. Die Korrektur gilt ausschließlich für die Gesamtbetriebszeit und deren Mittelwert. Beide Mittelwerte zeigen zum Beispiel `1h 15min` und bieten `average_minutes` für Automationen an.
+- Bei der Einrichtung werden ausschließlich veraltete Entitäten dieses Eintrags anhand von Plattform und eindeutiger ID aus der Registry entfernt. Verschobene Energiezähler und der Langzeit-COP behalten ihre IDs. Die Bereinigung umfasst frühere ERS-Diagnosekopien, die VVM-Freigabe, die ehemalige Zahleneingabe H225, die alten Sensoren H26 und H30 sowie die vier abgewählten Diagnosen. Der Sensor H225 und die Zahleneingaben H26 und H30 bleiben erhalten.
 - Die ERS berechnet den Temperaturwirkungsgrad aus I42, I19 und I107. Der Filteralarm wertet die gemeinsamen Alarmnummern I1975 und I1976 aus. Details zu fehlenden Werten und den Quellen stehen in der [Registerübersicht](registeruebersicht.md).
 - Ein Generic Thermostat bleibt zurückgestellt, bis die Temperaturquelle und ein geeigneter Heizausgang bestätigt sind. Die [Prüfliste](KNOWN_ISSUES.md) dokumentiert den Stand der Geräteprüfung.

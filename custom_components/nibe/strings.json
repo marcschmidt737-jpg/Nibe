@@ -31,10 +31,9 @@
         "title": "NIBE options",
         "data": {
           "show_diagnostics": "Show diagnostic register sensors",
-          "word_order": "32-bit word order",
-          "vvm_write_enabled": "VVM S320 – Read and write"
+          "word_order": "32-bit word order"
         },
-        "description": "Write access here applies only to the VVM S320. ERS10-400 controls are always enabled."
+        "description": "The supported VVM S320 and ERS10-400 controls remain available when diagnostic sensors are hidden."
       },
       "runtime": {
         "title": "Correct compressor runtime",

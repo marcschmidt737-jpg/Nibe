@@ -1,4 +1,4 @@
-"""NIBE operating states and a candidate filter reminder."""
+"""NIBE operating states and the filter reminder."""
 
 from __future__ import annotations
 
@@ -7,12 +7,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DeviceKey
+from .const import FILTER_ALARM_CODE, DeviceKey
 from .coordinator import NibeCoordinator
 from .entity import NibeEntity, NibeLocalEntity
 from .registers import REGISTERS_BY_KEY
-
-FILTER_ALARM_CODE = 222
 
 
 async def async_setup_entry(
@@ -115,30 +113,14 @@ class NibeFilterAlarm(NibeLocalEntity, BinarySensorEntity):
         super().__init__(coordinator, DeviceKey.ERS, "filter_alarm", "Alarm Filterwechsel")
 
     @property
-    def _codes(self) -> dict[str, int]:
-        data = self.coordinator.data
-        codes: dict[str, int] = {}
-        if data is not None:
-            for key in ("alarm_number", "alarm_number_general"):
-                reading = data.readings.get(key)
-                if (
-                    reading is not None
-                    and not reading.error
-                    and reading.raw_value is not None
-                    and reading.raw_value >= 0
-                ):
-                    codes[str(reading.spec.address)] = reading.raw_value
-        return codes
-
-    @property
     def available(self) -> bool:
         """Never report a clear filter when no alarm register could be read."""
-        return super().available and bool(self._codes)
+        return super().available and bool(self.coordinator.alarm_codes)
 
     @property
     def is_on(self) -> bool | None:
         """Other alarm numbers and the reminder interval do not trigger this."""
-        codes = self._codes
+        codes = self.coordinator.alarm_codes
         if FILTER_ALARM_CODE in codes.values():
             return True
         return False if len(codes) == 2 else None
@@ -150,8 +132,8 @@ class NibeFilterAlarm(NibeLocalEntity, BinarySensorEntity):
         return {
             "status_code": int(active) if active is not None else None,
             "status_text": ("Filterwechsel" if active else "Aus") if active is not None else None,
-            "alarm_registers": self._codes if self.available else {},
+            "alarm_registers": self.coordinator.alarm_codes if self.available else {},
             "filter_alarm_code": FILTER_ALARM_CODE,
-            "verification_status": "probable",
-            "verification_note": "Generic NIBE filter alarm. Confirm ERS 1 attribution on site.",
+            "verification_status": "confirmed",
+            "verification_note": "Filter reminder on the installed ERS. The controller alarm slots are shared.",
         }
