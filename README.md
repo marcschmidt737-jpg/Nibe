@@ -12,7 +12,11 @@ This custom integration connects Home Assistant to a NIBE controller over local 
 | NIBE F2050, tested with the F2050-6 | Compressor operation, average runtime per start for today and overall, refrigerant readings, defrost, current and long-term COP, hourly and cumulative energy |
 | NIBE ERS10-400 | Ventilation climate entity with five profiles, air temperatures, read-only bypass setting, fan output, estimated heat recovery and a guarded filter reset |
 
-## Install or update
+## Access and testing
+
+This repository is public for review. Installation and testing require a personal written invitation from the owner under the [limited evaluation license](LICENSE). Issues, feature requests and pull requests from forks are welcome. The owner alone maintains the project. Test builds stay on `0.9.x` until the first release candidate. See [contribution and version policy](CONTRIBUTING.md).
+
+## Install or update for invited testers
 
 1. Enable Modbus TCP on the controller. Record its host, TCP port (usually 502) and unit ID (usually 1).
 2. In the Home Assistant Marketplace or HACS, add [this repository](https://github.com/marcschmidt737-jpg/Nibe) as a custom **Integration** repository and download NIBE. For manual installation, copy the complete `custom_components/nibe` folder into your Home Assistant configuration directory under `custom_components/nibe`.

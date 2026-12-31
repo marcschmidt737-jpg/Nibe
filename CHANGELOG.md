@@ -191,6 +191,11 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 
 - Die automatisierten Prüfungen umfassen jetzt auch die NAT-Eingaben, das Sperren nicht freigegebener Betriebsarten, den fehlenden Raumfühler, die vier Boilerprogramme und alle fünf Lüftungsprofile. Der [Prüfplan](KNOWN_ISSUES.md) enthält die ausstehenden Vergleiche an der Anlage.
 
+## Projektregeln ab v0.9.0
+
+- Quellcode öffentlich einsehbar, Testbetrieb nach persönlicher schriftlicher Einladung gemäß [Lizenz](LICENSE). Vorschläge und Pull Requests sind willkommen. Die Projektpflege bleibt beim Inhaber.
+- Bis zum ausdrücklich freigegebenen Release Candidate steigt ausschließlich die letzte Stelle der Version 0.9.x. Die nächste Integrationsversion ist 0.9.1. Diese Dokumentationsänderung lässt das Manifest unverändert.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.
