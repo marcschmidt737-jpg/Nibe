@@ -11,6 +11,7 @@ from typing import Mapping
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from modbus_connection import ModbusError, ModbusUnit
 
@@ -38,6 +39,17 @@ CONTROL_WRITE_RANGES = {
     697: (0, 1),
     1069: (0, 1),
     1070: (0, 1),
+    1021: (0, 100),
+    1022: (0, 100),
+    1023: (0, 100),
+    1024: (0, 100),
+    1025: (1, 100),
+    1038: (0, 100),
+    1039: (0, 100),
+    1040: (0, 100),
+    1041: (0, 100),
+    1042: (1, 100),
+    1043: (0, 10),
 }
 
 
@@ -48,6 +60,10 @@ class NibeSnapshot:
     readings: Mapping[str, RegisterReading]
     updated_at: datetime
     failed_blocks: tuple[str, ...] = ()
+    thermal_energy_since_setup_kwh: float = 0.0
+    electrical_energy_since_setup_kwh: float = 0.0
+    energy_tracking_started_at: str | None = None
+    energy_tracking_ready: bool = False
 
 
 class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
@@ -61,6 +77,10 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
     ) -> None:
         self.entry = entry
         self.unit = unit
+        self._energy_store = Store(
+            hass, 1, f"{DOMAIN}_{entry.entry_id}_energy_tracking"
+        )
+        self._energy_tracker: dict[str, object] | None = None
         super().__init__(
             hass,
             LOGGER,
@@ -135,10 +155,111 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
 
         if successful_blocks == 0:
             raise UpdateFailed("No NIBE register block could be read")
+        updated_at = datetime.now().astimezone()
+        thermal_kwh, electrical_kwh, started_at, tracking_ready = (
+            await self._async_update_energy_tracker(readings, updated_at)
+        )
         return NibeSnapshot(
             readings=MappingProxyType(readings),
-            updated_at=datetime.now().astimezone(),
+            updated_at=updated_at,
             failed_blocks=tuple(failures),
+            thermal_energy_since_setup_kwh=thermal_kwh,
+            electrical_energy_since_setup_kwh=electrical_kwh,
+            energy_tracking_started_at=started_at,
+            energy_tracking_ready=tracking_ready,
+        )
+
+    async def _async_update_energy_tracker(
+        self,
+        readings: Mapping[str, RegisterReading],
+        now: datetime,
+    ) -> tuple[float, float, str | None, bool]:
+        """Accumulate matched thermal and electrical energy between good samples."""
+        if self._energy_tracker is None:
+            loaded = await self._energy_store.async_load()
+            self._energy_tracker = loaded if isinstance(loaded, dict) else {}
+            self._energy_tracker.setdefault("thermal_kwh", 0.0)
+            self._energy_tracker.setdefault("electrical_kwh", 0.0)
+            self._energy_tracker.setdefault("previous_dhw_kwh", None)
+            self._energy_tracker.setdefault("previous_heating_kwh", None)
+            self._energy_tracker.setdefault("previous_power_w", None)
+            self._energy_tracker.setdefault("previous_sample_at", None)
+            self._energy_tracker.setdefault("started_at", None)
+            self._energy_tracker.setdefault("ready", False)
+
+        tracker = self._energy_tracker
+        thermal_readings = (readings.get("total_thermal_dhw"), readings.get("total_thermal_heating"))
+        power_reading = readings.get("electrical_power_official")
+        values_valid = (
+            all(
+                reading is not None
+                and reading.error is None
+                and reading.value is not None
+                for reading in thermal_readings
+            )
+            and power_reading is not None
+            and power_reading.error is None
+            and power_reading.value is not None
+        )
+
+        if values_valid:
+            if not tracker.get("ready"):
+                tracker["started_at"] = now.isoformat()
+            dhw_now = float(thermal_readings[0].value)  # type: ignore[union-attr]
+            heating_now = float(thermal_readings[1].value)  # type: ignore[union-attr]
+            power_now = float(power_reading.value)  # type: ignore[union-attr]
+            previous_dhw = tracker.get("previous_dhw_kwh")
+            previous_heating = tracker.get("previous_heating_kwh")
+            previous_power = tracker.get("previous_power_w")
+            previous_sample = tracker.get("previous_sample_at")
+            interval_seconds: float | None = None
+            if isinstance(previous_sample, str):
+                try:
+                    interval_seconds = (
+                        now - datetime.fromisoformat(previous_sample)
+                    ).total_seconds()
+                except ValueError:
+                    interval_seconds = None
+
+            if (
+                isinstance(previous_dhw, (int, float))
+                and isinstance(previous_heating, (int, float))
+                and isinstance(previous_power, (int, float))
+                and interval_seconds is not None
+                and 0 < interval_seconds <= 120
+                and dhw_now >= float(previous_dhw)
+                and heating_now >= float(previous_heating)
+            ):
+                tracker["thermal_kwh"] = float(tracker["thermal_kwh"]) + (
+                    dhw_now
+                    - float(previous_dhw)
+                    + heating_now
+                    - float(previous_heating)
+                )
+                average_power_w = (float(previous_power) + power_now) / 2
+                tracker["electrical_kwh"] = float(tracker["electrical_kwh"]) + (
+                    average_power_w * interval_seconds / 3_600_000
+                )
+
+            tracker["previous_dhw_kwh"] = dhw_now
+            tracker["previous_heating_kwh"] = heating_now
+            tracker["previous_power_w"] = power_now
+            tracker["previous_sample_at"] = now.isoformat()
+            tracker["ready"] = True
+        else:
+            # Do not compare counters across an unknown interval or a failed source.
+            tracker["previous_dhw_kwh"] = None
+            tracker["previous_heating_kwh"] = None
+            tracker["previous_power_w"] = None
+            tracker["previous_sample_at"] = None
+
+        state_to_save = dict(tracker)
+        self._energy_store.async_delay_save(lambda: state_to_save, delay=5)
+        return (
+            float(tracker["thermal_kwh"]),
+            float(tracker["electrical_kwh"]),
+            str(tracker["started_at"]) if tracker["started_at"] else None,
+            bool(tracker["ready"]),
         )
 
     async def async_write_hot_water_mode(self, value: int) -> None:

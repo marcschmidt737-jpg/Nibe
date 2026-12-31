@@ -1,8 +1,8 @@
 # NIBE Custom Integration
 
-> **Frühe Entwicklungsphase:** Diese Integration ist experimentell. Installation und Verwendung werden derzeit nicht empfohlen. Registerbedeutungen, Skalierungen und Schreibfunktionen sind noch nicht vollständig am konkreten Anlagen- und Firmwarestand geprüft.
+> **Frühe Entwicklungsphase:** Diese Integration ist experimentell. Die Installation wird derzeit nicht empfohlen. Registerbedeutungen, Skalierungen und Schreibfunktionen müssen noch am konkreten Anlagen- und Firmwarestand geprüft werden.
 
-NIBE integration for Home Assistant Core **2026.12.4**, read-only by default.
+Private NIBE-Integration für Home Assistant Core **2026.12.4**. Lesen ist Standard; Schreibfunktionen sind ausdrücklich per Option freizuschalten.
 
 ## Kompatibilität
 
@@ -10,70 +10,49 @@ NIBE integration for Home Assistant Core **2026.12.4**, read-only by default.
 - NIBE VVM S320
 - NIBE ERS10-400
 
-The integration uses Home Assistant's native `modbus` integration and its shared Modbus unit API; it does not open a separate Modbus connection.
+Die Integration verwendet Home Assistants native `modbus`-Integration und deren gemeinsame Modbus-Unit. Sie öffnet keine eigene Verbindung.
 
-## Install for the practical check
+## Installation und Einrichtung
 
-1. Copy `custom_components/nibe` into the Home Assistant configuration directory under `custom_components/nibe`.
-2. Restart Home Assistant Core 2026.12.4.
-3. Add **NIBE** from **Settings → Devices & services → Add integration**.
-4. Enter the Modbus TCP host, port (normally 502), and unit ID for Modbus 40.
+1. `custom_components/nibe` in das Home-Assistant-Konfigurationsverzeichnis unter `custom_components/nibe` kopieren.
+2. Home Assistant Core 2026.12.4 neu starten.
+3. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** die Integration **NIBE** auswählen.
+4. Host, Port (normalerweise 502) und Unit-ID eintragen.
 
-The setup check reads input register 1 only. After setup, the coordinator reads the selected register blocks every 30 seconds. A failed block makes its sensors unavailable while successful blocks continue updating.
+Der Einrichtungsdialog prüft die Verbindung durch eine einzelne Leseabfrage. Danach liest der Coordinator die ausgewählten Register alle 30 Sekunden. Fehlerhafte Blöcke werden getrennt angezeigt; die übrigen Sensoren können weiter aktualisieren.
 
-## Read-only data and optional controls
+## Entitäten und aktueller Stand
 
-Relevant selected register sources, including open verification items, are published as sensors. Each sensor includes the register type and address, CSV title, source datatype, divisor, raw words, decoded raw value, verification status, and review note as attributes. Unknown enum values remain numbers. Requested holding-register controls are available only behind the opt-in option; the provisional COP is a derived sensor.
+- **VVM S320:** Raumtemperatur 26, gedämpfte Außentemperatur 37, BT63-Zusatzheizungstemperatur 72, Gradminuten sowie kumulierte Wärmeenergie für Warmwasser 1575 und Heizung 1577.
+- **Zusatzheizung:** Gesamtbetriebszeit 1025 in Stunden, Zusatzheizungsstufen 1029 als Rohwert und ein daraus abgeleiteter Status „Zusatzheizung aktiv“ bei mindestens einer Stufe. Die Zuordnung von Matrixzeile 24 wurde nicht als Ein/Aus interpretiert: Sie ist laut CSV der Temperatursensor BT63.
+- **F2050-6:** Verdichterstatus 141 (0=Aus, 1=An), aktuelle und angeforderte Verdichterfrequenz sowie Leistungswerte. „Elektrische Leistung aktuell“ 2305 ist dem F2050-6 zugeordnet; der gemeldete Wert war unplausibel und bleibt offen.
+- **ERS10-400:** Vier Temperaturwerte, Ventilatorleistungen und Ventilationsmodus 104 mit den bestätigten Texten Normal und Stufe 1–4. Der Sensor „Wärmerückgewinnung (berechnet)“ schätzt den Wirkungsgrad aus Zu-, Ab- und Außenlufttemperatur.
+- **Energie:** 2180 wird als „Gesamtenergie EME20“ gezeigt. Laut NIBE gehört dieser Zähler zur EME20/Solar-PV-Gruppe und ist kein elektrischer Verbrauchszähler. Register 1575/1577 sind kumulierte thermische Zähler. Ein zusätzlicher Sensor liest die elektrische Leistungsaufnahme 2166; daraus werden Energie und „COP Langzeit (seit Integration)“ ab der ersten gültigen Messung berechnet.
 
-Register reads stay active by default. An opt-in option enables write controls for holding registers 56, 119, 225, 697, 1069 and 1070. Writes are range-limited and immediately read back. Register 56 accepts only documented values 0–2; register 225 is limited to the requested 30–120 minutes; register 119 to the CSV range 1–24; and 697/1069/1070 to the requested 0/1 values. The register-697 on/off interpretation and the register-225 minute scale still need a live comparison. Keep write controls disabled until you intend to use them.
+Sensoren enthalten Attribute für Registertyp, Adresse, Datentyp, Faktor, Rohwörter, Rohwert und Prüfhinweise. Register 364 (S135-BT77) verwendet weiterhin den Faktor 10; der Rohwert `-32768` wird als ungültig behandelt statt als `-3276,8 °C` angezeigt. Er kann auf einen nicht installierten S135 oder einen nicht verfügbaren Fühler hinweisen.
 
-## Options
+## Schreibfunktionen
 
-- **Show diagnostic register sensors:** enabled by default.
-- **Enable opt-in NIBE controls:** disabled by default; enables the selected holding-register controls described above.
-- **32-bit word order:** `little` by default. The live test confirmed this with compressor starts (1489 = 3880) and degree minutes (-105.2 GM).
+Schreibfunktionen sind standardmäßig aus. Sie werden über **NIBE-Steuerungen aktivieren** in den Integrationsoptionen eingeschaltet. Jede Eingabe wird auf einen festen Bereich begrenzt und nach dem Schreiben zurückgelesen.
 
-## Live-test values and energy sensors
+- PV für Heizung und PV für Brauchwasser: Schalter mit 0/1.
+- „Mehr Brauchwasser“: Taste. Jeder Druck schreibt genau einmal den Wert 1; es gibt kein periodisches oder gehaltenes Schreiben und kein Rücksetzen aus Home Assistant. Die Anlage soll den Wert selbst nach Ablauf ihrer Zeit ändern.
+- ERS-Sollwerte: Normalbetrieb und Stufen 1–4 für Abluft/Zuluft sowie minimale Fortlufttemperatur als Box-Eingaben.
+- Filterwechsel-Erinnerungsintervall: Eingabefeld in Monaten, Bereich 1–24, Standardwert 3.
+- Bypasstemperatur 1044 bleibt vorerst read-only.
 
-The live test confirmed a 16-bit word order of `little` for the two-word values 1489 and 11. In the previous build, register 1481 returned raw `-32760` (`0x8008`) and register 1802 returned raw `-32768`; their resulting values were physically invalid. Both entities have since been removed from the active integration. No undocumented bit mask or replacement temperature/pressure is guessed.
+Das Einschalten der Option schaltet die angebotenen Steuerungen frei, bestätigt aber nicht deren praktische Wirkung. Bitte jeweils nur einen Wert gezielt am eigenen System prüfen. Die detaillierte Checkliste steht in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-Register 2305 is surfaced as **Elektrische Leistung aktuell** in kW. Register 1806 is labelled **Thermische Leistung aktuell** in kW, but its power boundary is not confirmed. **COP aktuell (vorläufig)** divides register 1806 by register 2305; its result must not be used for control or performance claims until both source values are verified.
+## Weitere Hinweise
 
-Energy-log sensors 2283 and 2285, plus their sum, are labelled **letzte Stunde**. They are hour counters/log values and may keep the same state between NIBE log updates. The coordinator polls every 30 seconds; each entity now exposes `last_successful_coordinator_update` and `failed_register_blocks` so an unchanged value can be distinguished from a stale Modbus read.
+Die Energieprotokollsensoren 2283 und 2285 heißen „letzte Stunde“. Es sind Stundenwerte und sie können zwischen den Log-Aktualisierungen unverändert bleiben, obwohl die Modbus-Abfrage alle 30 Sekunden erfolgreich ist.
 
-Current compressor frequency is register 1803; requested compressor frequency is register 1854. Registers 301 and 302 (matrix rows 72/73) were removed from the selected entities. Register 364 is documented as S135 incoming air BT77, separate from evaporator BT16 at 1622; it is assigned to the VVM/S135 context and may be unavailable when S135 is not installed. BP9 dew point 551, suction gas 1481, low-pressure 1802 and raw low-pressure sensor 1902 were removed after the reported duplicate or unavailable values.
+„COP aktuell (vorläufig)“ bleibt ein Diagnosewert aus 1806 / 2305. Beide Leistungsquellen sind noch nicht ausreichend bestätigt; der Sensor ist nicht für Regelung oder Leistungsbewertung geeignet. Der Langzeit-COP summiert die Änderungen der Wärmezähler 1575/1577 und integriert NIBEs Leistungsaufnahme 2166 trapezförmig. Der Tracker bleibt über Home-Assistant-Neustarts gespeichert, beginnt bei der ersten gültigen Messung und lässt Messintervalle über zwei Minuten aus; er ist daher kein Anlagen-Lebenszeitwert. Ein rückwärts laufender Wärmezähler verwirft das betroffene Intervall. Ein Generic Thermostat bleibt zurückgestellt, bis ein geeigneter Temperatursensor und ein bestätigter schaltbarer Heizausgang feststehen.
 
-The F2050 fan sensor at register 557 remains available. Raw candidates 556, 1968 and 1974 were added for comparison because the displayed 557 value remained 0 rpm; the alternative CSV entries do not have a confirmed unit or scaling.
+## Projektdateien
 
-VVM S320 pump-mode registers 783 and 799 are exposed as read-only raw sensors. Register 783 is documented as auto/manual for SMO S40, not confirmed for VVM S320; register 799 has no verified enum. A Generic Thermostat entity is deferred because it needs a known temperature source and a confirmed, switchable heating output.
-
-For ventilation filter service, register 119 is exposed as the configurable reminder interval (CSV range 1–24, default 3). The VVM S320 manual describes a filter-cleaning reminder in menu 1.2.6. A separate Modbus code for a filter-change alarm was not found in the checked matrix or manual.
-
-The reported `2842.0 kWh` cannot be compared directly with register 2305's current-power value in kW. Keep the 2842.0 kWh value attached to its exact controller screen/register source before changing 2305's unit or scale.
-
-## Practical verification checklist
-
-Record the NIBE model and firmware version and compare the entities with the controller display or another trusted source:
-
-- Confirm temperatures and scaling for BT1, BT2, BT3, BT6 and BT7.
-- Compare F2050 temperatures, frequency and defrost raw value (1805); confirm codes 0/1/2 against actual defrost states.
-- Compare the raw QN10 value (2196) with heating and domestic-hot-water operation; do not treat it as the complete system mode.
-- Compare current frequency 1803 and requested frequency 1854 with the F2050 display.
-- Compare fan register 557 with raw candidates 556, 1968 and 1974 during compressor operation.
-- Compare the filter interval 119 with VVM menu 1.2.6 and confirm the unit/reminder timing.
-- Compare ERS temperatures and fan readings with the ERS10-400 display.
-- Capture raw words and check word order and scaling for 1489, 1491, 2305 and 2408.
-- Register 1802 is removed from active entities; the CSV BP8 versus NIBE BP2 naming conflict remains only as a historical matrix note.
-- Record raw values for 104, 694 and 1484 without assigning meanings to undocumented codes.
-- Record 1129 as a raw domestic-hot-water mode value without assigning an enum.
-- Confirm the source values for 1806 and 2305 before using the provisional COP.
-
-Do not treat a matching value alone as proof of the register meaning. Record the observed display/source, timestamp, raw words, decoded value and firmware version in the project notes. No Modbus write is needed for this verification.
-
-## Project files
-
-- [`registermatrix.csv`](registermatrix.csv): complete reviewed CSV matrix and status.
-- [`registeruebersicht.md`](registeruebersicht.md): source review, register findings and open verification items.
-- [`architektur.md`](architektur.md): implementation architecture and phase status.
-- [`CHANGELOG.md`](CHANGELOG.md): human-readable version history, starting at the documented alpha project baseline `v0.0.1a`.
-- [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md): prioritized practical checks and known limitations with a fill-in template for measurements.
+- [CHANGELOG.md](CHANGELOG.md): menschenlesbare Versionshistorie ab `v0.0.1a`.
+- [KNOWN_ISSUES.md](KNOWN_ISSUES.md): offene Prüfungen und bekannte Einschränkungen.
+- [registermatrix.csv](registermatrix.csv): vollständiges Registerinventar mit Prüfstatus.
+- [registeruebersicht.md](registeruebersicht.md): Einordnung und Quellen.
+- [architektur.md](architektur.md): Integrationsaufbau.

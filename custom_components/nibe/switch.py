@@ -18,7 +18,6 @@ from .registers import REGISTERS_BY_KEY
 SWITCH_KEYS = (
     "pv_heating_influence",
     "pv_dhw_influence",
-    "extra_dhw_switch",
 )
 
 

@@ -1,7 +1,7 @@
 # Architekturentwurf – NIBE Custom Integration
 
-**Phase:** 4 – Implementierung  
-**Status:** v0.4.1 implementiert; Hardware-Verifikation der offenen Punkte steht aus  
+**Phase:** 5 – Implementierung und Praxisprüfung  
+**Status:** v0.5.0 implementiert; Hardware-Verifikation der neuen Eingaben und Statusquellen steht aus  
 **Zielversion Home Assistant Core:** 2026.12.4
 **Grundlage:** `registermatrix.csv` und `registeruebersicht.md` aus Phasen 1–2
 
@@ -28,6 +28,7 @@ custom_components/nibe/
 ├── entity.py               # Gemeinsame Entity- und Geräteinformationen
 ├── sensor.py               # Register-, Stundenenergie- und COP-Sensoren
 ├── binary_sensor.py
+├── button.py               # Einmalaktion für Mehr Brauchwasser
 ├── number.py               # Begrenzte Eingaben, Schreibzugriff nur Opt-in
 ├── select.py
 ├── switch.py               # Begrenzte Schalter, Schreibzugriff nur Opt-in
@@ -67,7 +68,7 @@ Jeder Snapshot bewahrt den Rohwert und den skalierten Wert. Der Rohwert bleibt f
 
 ### Schreibpfad
 
-Schreiben ist standardmäßig deaktiviert. Eine Opt-in-Option schaltet die ausdrücklich angeforderten Holding-Register 56, 119, 225, 697, 1069 und 1070 frei. Jeder Wert wird gegen einen festen Bereich geprüft und direkt per Modbus zurückgelesen. Register 56 bleibt auf NIBE-dokumentierte Werte 0–2 beschränkt. Weitere Felder bleiben trotz ihrer Holding-Register-Adresse read-only, wenn Bedeutung oder Schreibbereich offen ist. Setup und Wiederverbindung schreiben nie.
+Schreiben ist standardmäßig deaktiviert. Eine Opt-in-Option schaltet den Warmwassermodus 56, die Dauer 225, PV-Schalter 1069/1070, die Einmalaktion 697 sowie ERS-Sollwerte 1021–1025, 1038–1043 und Filterintervall 119 frei. Numerische Werte werden gegen feste Bereiche geprüft und direkt per Modbus zurückgelesen. Die Taste 697 sendet pro Druck genau einen Wert 1 und kein Rücksetzen. Bypasstemperatur 1044 bleibt read-only. Setup und Wiederverbindung schreiben nie.
 
 ## 5. Coordinator und Fehlerbehandlung
 
@@ -79,10 +80,11 @@ Verbindungsabbruch und Modbus-Exception führen zu `UpdateFailed`; die betroffen
 
 Für jede Entität wird `device_info` mit NIBE als Hersteller, passendem Modell und stabiler, entry-spezifischer Gerätekennung gesetzt. Entity-Unique-IDs basieren auf `(entry, register type, address, semantic suffix)`; unterschiedliche Registertypen derselben numerischen Adresse können daher keine Kollision verursachen.
 
-- **VVM S320:** Temperatursensoren, Gradminuten, Register-56-Auswahl ausschließlich 0–2, PV-Schalter 1069/1070, Mehr-Brauchwasser 697 plus Minuten 225, Filterintervall 119 und read-only UWP-Rohwerte 783/799. Die neuen Controls sind standardmäßig deaktiviert und müssen gegen die Regleranzeige geprüft werden. Der Generic Thermostat bleibt nach Nutzerklärung zurückgestellt. Es wird kein zusammengefasster Modus aus ungeprüften Zuständen erzeugt.
-- **F2050-6:** EB101/EP14-Temperaturen, BP8-Taupunkt 550, Frequenz 1803/1854, Starts, Betriebsstunden und Ventilatorwerte. BP9-Taupunkt 551, Sauggas 1481 und Niederdruck 1802/1902 sind nach Live-Prüfung aus der aktiven Entity-Auswahl entfernt. Ventilator 557 bleibt sichtbar; 556, 1968 und 1974 sind rohe Diagnosekandidaten.
-- **ERS10-400:** Vier AZ30-Temperaturen, Ist-Drehzahlen 2251/2252 und Prozent-Sollwerte für Abluft/Zuluftstufen. Register 104 bleibt ohne Enum; keine UI-Select-Stufen daraus ableiten, bis Codierung belegt ist.
-- **COP:** `COP aktuell (vorläufig)` dividiert 1806 durch 2305. Der Sensor zeigt keinen Wert, wenn eine Quelle fehlt oder elektrische Leistung nicht positiv ist. Die Systemgrenze von 1806 und der zuvor unplausible Wert von 2305 bleiben offen; der COP ist deshalb nicht zur Regelung oder Leistungsbewertung freigegeben.
+- **VVM S320:** Raumtemperatur 26, mittlere/gedämpfte Außentemperatur 37, BT63-Temperatur 72, Gradminuten, Zusatzheizungsstunden 1025 und Stufenstatus 1029. Matrixzeile 24 ist BT63-Temperatur und wird nicht als Binärzustand ausgegeben. Die thermischen Gesamtzähler 1575/1577 sind read-only. PV-Schalter, Mehr-Brauchwasser-Taste und ERS-Eingaben bleiben Opt-in.
+- **F2050-6:** EB101/EP14-Temperaturen, BP8-Taupunkt 550, Verdichterstatus 141 (0/1), Frequenz 1803/1854, Starts, Betriebsstunden und Ventilatorwerte. „Elektrische Leistung aktuell“ 2305 wurde zum F2050-6 verschoben, aber der live gemeldete Wert bleibt unplausibel. BP9 551, Sauggas 1481 und Niederdruck 1802/1902 sind entfernt.
+- **ERS10-400:** Vier AZ30-Temperaturen, Ist-Drehzahlen 2251/2252, bestätigter Enum für Ventilationsmodus 104 und Prozent-Eingabefelder für Normal- sowie Stufenwerte 1021–1025/1038–1042. Minimale Fortlufttemperatur 1043 ist ebenfalls eine begrenzte Eingabe. Bypasstemperatur 1044 wird read-only angezeigt.
+- **Berechnete ERS-Wärmerückgewinnung:** live aus Zuluft BT22, Abluft BT20 und Außenluft BT23 nach `100*(Zuluft-Außenluft)/(Abluft-Außenluft)`. Bypass, Nachheizung und Sensorlage begrenzen die Aussagekraft.
+- **Energie/COP:** Register 2180 wird als Gesamtenergie EME20 gezeigt. NIBE ordnet es der EME20/Solar-PV-Gruppe zu. 1575/1577 sind kumulierte thermische Zähler; Register 2166 liefert elektrische Leistungsaufnahme in W. Ein persistenter Tracker summiert Zähleränderungen und integriert 2166 über matched samples, um einen COP seit dem ersten gültigen Sample zu bilden. Intervalle über 120 Sekunden werden ausgelassen. Der aktuelle COP aus 1806/2305 bleibt vorläufig.
 
 Eine Entity-Plattform veröffentlicht die ausgewählten relevanten Register auch dann als read-only Sensor, wenn die Verifikation noch offen ist. Der Status und Evidenzhinweis erscheinen in Entity-Attributen. `excluded`-Register bleiben ausgeschlossen. Unbekannte Enum-Werte werden als Zahlen angezeigt und nicht interpretiert.
 
@@ -103,7 +105,7 @@ Eine Entity-Plattform veröffentlicht die ausgewählten relevanten Register auch
 
 ## 8. Verzeichnis- und Releaseplanung
 
-Version 0.4.1 behält die Funktionen aus v0.4.0 bei und behebt den Home-Assistant-2026-Plattformimport, die ungültige RPM-Device-Class und den Options Flow. Plattformmodule werden vor dem Weiterleiten im Executor vorgeladen. Der Options Flow liest den Config Entry über die von Home Assistant bereitgestellte Eigenschaft. Als nächste Phase folgt die Praxisprüfung der offenen Messwerte und Controls.
+Version 0.5.0 ergänzt die Home-Assistant-Fehlerkorrekturen aus v0.4.1 um neue Sensoren, ERS-Eingaben und die erste Einmalaktion. Plattformmodule werden vor dem Weiterleiten im Executor vorgeladen. Der Options Flow liest den Config Entry über die von Home Assistant bereitgestellte Eigenschaft. Die Integration benötigt nun auch die Button-Plattform.
 
 ## 9. Offene Punkte für die Praxisprüfung
 
@@ -114,7 +116,9 @@ Die abarbeitbare Liste mit Prioritäten, konkreten Prüfschritten und Protokollv
 3. Die `little`-Wortreihenfolge ist an 11 und 1489 bestätigt; noch mit 1491, 2305 und 2408 abgleichen.
 4. BP9 551, Sauggas 1481, Niederdruck 1802 und Rohwert 1902 wurden aus den aktiven Entities entfernt. Eine spätere Wiederaufnahme benötigt eine neue, plausible Live-Quelle und eine bestätigte Zuordnung.
 5. Den gemeldeten 2842,0-kWh-Wert seiner Controlleranzeige und seinem Register zuordnen. 2305 ist als aktuelle Leistungsaufnahme in kW separat geführt.
-6. Rohwerte von 104/694/1484 sowie ERS-Werte und übrige COP-Quellen weiter mit Anlagenanzeige und Datenquelle vergleichen. Offene Codes bleiben Zahlenwerte ohne erfundene Semantik.
+6. Ventilationsmodus 104 ist laut Nutzer-Livetest 0=Normal, 1–4=Stufe 1–4; die ERS-Eingaben und die Mehr-Brauchwasser-Einmalaktion stehen weiterhin vor dem Praxistest.
+7. Register 364 maskiert Rohwert -32768 als ungültig. S135-Installation und echter BT77-Wert sind zu prüfen.
+8. Register 2180 ist EME20/PV-Gesamtenergie. Der Langzeit-COP integriert Register 2166 und vergleicht es mit Zählerdifferenzen 1575/1577; die Leistungsquelle und das Auslassen langer Messpausen müssen live geprüft werden.
 
 ## Quellen
 
@@ -126,4 +130,4 @@ Die abarbeitbare Liste mit Prioritäten, konkreten Prüfschritten und Protokollv
 
 ---
 
-**Entscheidung:** Die Integration bleibt im frühen Entwicklungsstadium. Unbestätigte Zustände werden als Rohwerte angezeigt und nur ausdrücklich angeforderte Steuerelemente können nach Opt-in schreiben. Der COP bleibt vorläufig; das Generic-Thermostat-Element ist bis zur Bestätigung eines Temperatursensors und eines schaltbaren Heizausgangs zurückgestellt.
+**Entscheidung:** Die Integration bleibt im frühen Entwicklungsstadium. Unbestätigte Zustände werden als Rohwerte angezeigt und nur ausdrücklich angeforderte Steuerelemente können nach Opt-in schreiben. `COP aktuell (vorläufig)` bleibt unbestätigt; `COP Langzeit (seit Integration)` verwendet gespeicherte Zählerdifferenzen ab der ersten gültigen Messung. Das Generic-Thermostat-Element bleibt bis zur Bestätigung eines Temperatursensors und eines schaltbaren Heizausgangs zurückgestellt.

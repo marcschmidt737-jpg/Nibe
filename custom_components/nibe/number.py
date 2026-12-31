@@ -17,6 +17,17 @@ from .registers import REGISTERS_BY_KEY, RegisterSpec
 NUMBER_SPECS = {
     "filter_change_interval": (1.0, 24.0, "months"),
     "extra_dhw_minutes": (30.0, 120.0, "min"),
+    "ers_exhaust_stage_4": (0.0, 100.0, "%"),
+    "ers_exhaust_stage_3": (0.0, 100.0, "%"),
+    "ers_exhaust_stage_2": (0.0, 100.0, "%"),
+    "ers_exhaust_stage_1": (0.0, 100.0, "%"),
+    "ers_exhaust_stage_normal": (1.0, 100.0, "%"),
+    "ers_supply_stage_4": (0.0, 100.0, "%"),
+    "ers_supply_stage_3": (0.0, 100.0, "%"),
+    "ers_supply_stage_2": (0.0, 100.0, "%"),
+    "ers_supply_stage_1": (0.0, 100.0, "%"),
+    "ers_supply_stage_normal": (1.0, 100.0, "%"),
+    "ers_min_exhaust_temperature": (0.0, 10.0, "°C"),
 }
 
 
@@ -56,7 +67,7 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
         self._attr_native_max_value = maximum
         self._attr_native_unit_of_measurement = None if unit == "months" else unit
         if unit == "months":
-            self._attr_name = "Filterwechsel-Erinnerungsintervall (Rohwert)"
+            self._attr_name = "Filterwechsel-Erinnerungsintervall (Monate)"
 
     @property
     def native_value(self) -> float | None:

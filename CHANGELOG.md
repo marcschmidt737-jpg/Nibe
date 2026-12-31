@@ -62,6 +62,25 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 - Die Integration bleibt auf die native gemeinsame Modbus-Unit ausgerichtet; Registerzugriff, Polling und Sensorlogik ändern sich nicht.
 - Manifestversion auf `0.4.1` angehoben. Der Start auf dem konkreten Home-Assistant-System muss nach Update weiterhin praktisch bestätigt werden.
 
+## v0.5.0 — Registerkorrekturen, ERS-Eingaben und erste Schreibaktionen
+
+**Voraussetzung:** Schreibfunktionen bleiben standardmäßig ausgeschaltet und erscheinen nur nach Aktivierung der Opt-in-Option. Alle neu freigegebenen Schreibwerte müssen am konkreten Regler- und Firmwarestand einzeln geprüft werden.
+
+- Register 364 (S135-BT77) behält die dokumentierte Temperatur-Skalierung durch 10. Der Rohwert `-32768` wird jetzt als ungültig behandelt und nicht mehr als `-3276,8 °C` angezeigt. Er ist ein nicht verfügbarer Sentinel; ein anderer Faktor wäre keine sinnvolle Korrektur. Ein vorhandener S135 muss separat bestätigt werden.
+- VVM S320: Register 26 erscheint als Raumtemperatur, 37 als gedämpfte Außentemperatur und 72 als BT63-Zusatzheizungstemperatur. Matrixzeile 24 beschreibt BT63 als Temperaturfühler, nicht als 0/1-Zustand.
+- Zusatzheizung: Register 1025 zeigt die aufsummierte Laufzeit in Stunden. Register 1029 wird als Rohwert der Zusatzheizungsstufen gezeigt; ein abgeleiteter Status ist „aktiv“, wenn mindestens eine Stufe anliegt. Die genaue Zuordnung auf der installierten Firmware bleibt live zu bestätigen.
+- „Komponenten-Unterzähler“ 2408 heißt jetzt „Inneneinheit Unterzähler“. Die vom Nutzer bestätigte elektrische Leistung 2305 ist dem Gerät F2050-6 zugeordnet; der gemeldete unplausible Wert bleibt als offener Skalierungs-/Quellenpunkt gekennzeichnet.
+- Register 141 wird gemäß Live-Test als Verdichterstatus auf F2050-6 angezeigt (0=Aus, 1=An), nicht als Frequenz. Die frühere Hz-Interpretation entfällt.
+- „Mehr Brauchwasser“ ist eine Taste. Ein Tastendruck schreibt genau einmal den Wert 1. Es wird kein Rücksetzschreiben gesendet; die Anlage soll nach der eingestellten Zeit selbst zurücksetzen. Die Taste ist nur bei aktivierten Schreibfunktionen verfügbar.
+- PV-Einfluss für Heizung und Brauchwasser bleibt als 0/1-Schalter umgesetzt.
+- ERS10-400: Ventilationsmodus 104 zeigt die live bestätigten Zustände Normal und Stufe 1–4. Abluft- und Zuluftventilatoren heißen jetzt „Leistung Abluftventilator“ bzw. „Leistung Zuluftventilator“.
+- ERS-Sollwerte für Normalbetrieb und Stufen 1–4 sowie die minimale Fortlufttemperatur erscheinen als Eingabefelder im Box-Modus. Das Filterintervall ist ein Eingabefeld in Monaten (1–24, Vorgabewert 3). Die Bypasstemperatur 1044 bleibt auf Wunsch read-only.
+- Neuer Sensor „Wärmerückgewinnung (berechnet)“ schätzt den Wirkungsgrad aus den ERS-Temperaturen von Zu-, Ab- und Außenluft. Bypass, Nachheizung und Sensorlage können den Schätzwert beeinflussen.
+- Register 1575 und 1577 werden als kumulierte Wärmeenergie für Warmwasser bzw. Heizung angeboten. Register 2180 heißt „Gesamtenergie EME20“; NIBE ordnet es der Solar-PV/EME20-Gruppe zu, daher ist es kein bestätigter elektrischer Gesamtverbrauch.
+- NIBEs Leistungsaufnahme 2166 (W, Verdichter und Zusatzheizung) wird zusätzlich angezeigt. „Thermische Energie seit Integration“, „Elektrische Energie seit Integration“ und „COP Langzeit (seit Integration)“ werden aus den Wärmezähleränderungen 1575/1577 und der trapezförmig integrierten Leistung 2166 berechnet. Messpausen über zwei Minuten fließen in keine der beiden Summen ein; der Wert beginnt bei der ersten gültigen Messung und ist kein Lebenszeit-COP.
+- Register 2305 bleibt als „Elektrische Leistung aktuell“ am F2050-6 sichtbar, aber der live gemeldete Wert war unplausibel. „COP aktuell (vorläufig)“ bleibt deshalb separat gekennzeichnet.
+- Versionsnummer auf `0.5.0` angehoben.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.

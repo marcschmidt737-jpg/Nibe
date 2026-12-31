@@ -24,7 +24,7 @@
         "title": "NIBE-Optionen",
         "data": {
           "show_diagnostics": "Diagnose-Register anzeigen",
-          "enable_verified_controls": "Register-56-Auswahl aktivieren (Codes 0–2 schreiben)",
+          "enable_verified_controls": "NIBE-Schreibfunktionen aktivieren (Opt-in; Live-Prüfung erforderlich)",
           "word_order": "32-Bit-Wortreihenfolge"
         }
       }

@@ -24,7 +24,7 @@
         "title": "NIBE options",
         "data": {
           "show_diagnostics": "Show diagnostic register sensors",
-          "enable_verified_controls": "Enable opt-in NIBE controls (writes to selected registers)",
+          "enable_verified_controls": "Enable NIBE write controls (opt-in; live verification required)",
           "word_order": "32-bit word order"
         }
       }
