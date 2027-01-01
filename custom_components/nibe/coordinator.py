@@ -39,7 +39,10 @@ from .modbus import (
 from .registers import CURVE_LIMITS, CURVE_POINTS, DHW_TEMPERATURES, REGISTERS, RegisterSpec
 
 LOGGER = logging.getLogger(__name__)
-READ_PLAN = build_read_plan(REGISTERS) + build_read_plan(CURVE_LIMITS)
+# H206 is an input command. Read it only to verify an explicit write.
+POLL_REGISTERS = tuple(spec for spec in REGISTERS if spec.key != "room_target")
+READ_PLAN = build_read_plan(POLL_REGISTERS) + build_read_plan(CURVE_LIMITS)
+AUTO_ROOM_TARGET_C = 20
 CUSTOM_CURVE_PLAN = build_read_plan(CURVE_POINTS)
 ALARM_RESET_REGISTER = 22
 CONTROL_MODES = {56: HOT_WATER_MODES, 104: VENTILATION_MODES}
@@ -154,6 +157,9 @@ class NibeSnapshot:
 
 class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
     """Read selected register blocks once for all NIBE entities."""
+
+    # Session-local feedback for climate only. Never populate the number box.
+    last_room_target: float | None = None
 
     def __init__(
         self,
@@ -390,19 +396,59 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
 
         # A selector and its climate/boiler counterpart can target the same
         # address. Never interleave a second write with the first readback.
+        if address in (202, 206):
+            try:
+                async with self._control_lock:
+                    await self._async_write_room_control(address, value)
+            finally:
+                # The first command may have succeeded even if the second failed.
+                await self.async_request_refresh()
+            return
         async with self._control_lock:
-            if address in DHW_ADDRESSES or address == 206:
+            if address in DHW_ADDRESSES:
                 await self._async_check_temperatures(address, value)
             await self._async_write_and_verify(CONTROL_REGISTERS[address], value)
         await self.async_request_refresh()
 
+    async def _async_write_room_control(self, address: int, value: int) -> None:
+        """Serialize target changes and Heat → Auto under the same lock."""
+        influence = CONTROL_REGISTERS[202]
+        target = CONTROL_REGISTERS[206]
+        if address == 202 and value == 1:
+            await self._async_write_and_verify(influence, 1)
+            return
+        try:
+            mode = tuple(await self.unit.read_holding_registers(202, 1))
+        except (ModbusError, OSError, TimeoutError) as err:
+            raise HomeAssistantError("Raumeinfluss konnte nicht geprüft werden.") from err
+        if mode == (0,) and address == 202:
+            # Already in Auto, including a change made at the controller.
+            return
+        if mode != (1,):
+            raise HomeAssistantError("Raumtemperatur Soll benötigt aktiven Raumeinfluss.")
+
+        raw = setting_raw_value(target, AUTO_ROOM_TARGET_C) if address == 202 else value
+        self.last_room_target = None
+        try:
+            await self._async_write_and_verify(target, raw)
+        except HomeAssistantError as err:
+            if address == 202:
+                raise HomeAssistantError(
+                    "20 °C nicht bestätigt. Wechsel auf Auto abgebrochen. Bitte am Regler prüfen."
+                ) from err
+            raise
+        self.last_room_target = raw / target.divisor
+        if address == 202:
+            try:
+                await self._async_write_and_verify(influence, 0)
+            except HomeAssistantError as err:
+                raise HomeAssistantError(
+                    "20 °C bestätigt. Umschaltung auf Auto unbestätigt. Bitte am Regler prüfen."
+                ) from err
+
     async def _async_check_temperatures(self, address: int, value: int) -> None:
         """Check live dependencies inside the write lock, even on service calls."""
         try:
-            if address == 206:
-                if tuple(await self.unit.read_holding_registers(202, 1)) != (1,):
-                    raise HomeAssistantError("Raumtemperatur Soll ist ohne Raumeinfluss gesperrt.")
-                return
             values = {}
             for base in (58, 62):
                 words = await self.unit.read_holding_registers(base, 3)

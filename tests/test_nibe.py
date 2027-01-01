@@ -13,7 +13,7 @@ from custom_components.nibe import _remove_retired_entities, sensor
 from custom_components.nibe.binary_sensor import NibeFilterAlarm, NibeStateSensor
 from custom_components.nibe.const import CONF_SHOW_DIAGNOSTICS, DeviceKey
 from custom_components.nibe.climate import NibeRoomThermostat, NibeVentilation
-from custom_components.nibe.coordinator import NibeCoordinator, NibeSnapshot
+from custom_components.nibe.coordinator import READ_PLAN, NibeCoordinator, NibeSnapshot
 from custom_components.nibe.image import HeatingCurve
 from custom_components.nibe.modbus import RegisterReading, decode_words
 from custom_components.nibe.number import NibeRegisterNumber
@@ -141,15 +141,16 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(thermostat.hvac_mode, HVACMode.AUTO)
         self.assertEqual(thermostat.native_current_temperature, 21.4)
         self.assertIsNone(thermostat.native_target_temperature)
-        self.unit.read_holding_registers.side_effect = [[1], [1], [215], [0]]
+        self.unit.read_holding_registers.side_effect = [[1], [1], [215], [1], [200], [0]]
         await thermostat.async_turn_on()
         self.coordinator.data = snapshot(room_sensor_1_1=214, room_target=210, room_influence=1)
         self.assertEqual(thermostat.hvac_mode, HVACMode.HEAT)
-        self.assertEqual(thermostat.native_target_temperature, 21)
+        self.assertIsNone(thermostat.native_target_temperature)
         await thermostat.async_set_temperature(temperature=21.5)
+        self.assertEqual(thermostat.native_target_temperature, 21.5)
         await thermostat.async_set_hvac_mode(HVACMode.AUTO)
         self.assertEqual(self.unit.write_register.await_args_list, [
-            call(202, 1), call(206, 215), call(202, 0),
+            call(202, 1), call(206, 215), call(206, 200), call(202, 0),
         ])
         self.assertNotIn(HVACMode.OFF, thermostat._attr_hvac_modes)
 
@@ -179,10 +180,48 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
             await thermostat.async_set_temperature(temperature=22, hvac_mode=HVACMode.HEAT)
         self.unit.write_register.assert_awaited_once_with(206, 220)
 
-    async def test_room_target_readback_lock_and_live_recheck(self):
+    async def test_heat_to_auto_resets_once_even_without_bt50(self):
+        thermostat = NibeRoomThermostat(self.coordinator)
+        self.coordinator.data = snapshot(room_influence=1)
+        self.unit.read_holding_registers.side_effect = [[1], [200], [0]]
+        await thermostat.async_set_hvac_mode(HVACMode.AUTO)
+        self.assertEqual(self.unit.mock_calls, [
+            call.read_holding_registers(202, 1),
+            call.write_register(206, 200), call.read_holding_registers(206, 1),
+            call.write_register(202, 0), call.read_holding_registers(202, 1),
+        ])
+        self.unit.reset_mock()
+        self.unit.read_holding_registers.side_effect = [[0]]
+        await thermostat.async_set_hvac_mode(HVACMode.AUTO)
+        self.unit.write_register.assert_not_awaited()
+        self.coordinator.data = snapshot(room_influence=0)
+        self.unit.reset_mock()
+        await thermostat.async_set_hvac_mode(HVACMode.AUTO)
+        self.assertEqual(self.unit.mock_calls, [])
+        self.assertIsNone(thermostat.native_target_temperature)
+
+    async def test_auto_never_disables_influence_before_confirmed_reset(self):
+        thermostat = NibeRoomThermostat(self.coordinator)
+        self.coordinator.data = snapshot(room_influence=1, room_sensor_1_1=214)
+        for reply in ([230], [], TimeoutError()):
+            self.unit.reset_mock()
+            self.unit.read_holding_registers.side_effect = [[1], reply]
+            with self.assertRaises(HomeAssistantError):
+                await thermostat.async_set_hvac_mode(HVACMode.AUTO)
+            self.unit.write_register.assert_awaited_once_with(206, 200)
+        self.unit.reset_mock()
+        self.unit.read_holding_registers.side_effect = [[1], [200], [1]]
+        with self.assertRaisesRegex(HomeAssistantError, "20 °C bestätigt"):
+            await thermostat.async_set_hvac_mode(HVACMode.AUTO)
+        self.assertEqual(self.unit.write_register.await_args_list, [call(206, 200), call(202, 0)])
+
+    async def test_room_target_is_input_only_and_rechecks_influence(self):
         field = NibeRegisterNumber(self.coordinator, REGISTERS_BY_KEY["room_target"])
+        self.assertFalse(any(s.key == "room_target" for b in READ_PLAN for s in b.specs))
+        self.assertEqual(field.icon, "mdi:home-thermometer-outline")
         self.coordinator.data = snapshot(room_influence=0, room_target=217, room_sensor_1_1=208)
-        self.assertEqual(field.native_value, 21.7)
+        self.assertIsNone(field.native_value)
+        self.assertFalse(field.available)
         self.assertFalse(field.editable)
         with self.assertRaises(HomeAssistantError):
             await field.async_set_native_value(21.3)
@@ -190,7 +229,8 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
             await NibeRoomThermostat(self.coordinator).async_set_temperature(
                 temperature=21.3, hvac_mode=HVACMode.HEAT
             )
-        self.coordinator.data = snapshot(room_influence=1, room_target=217, room_sensor_1_1=208)
+        self.coordinator.data = snapshot(room_influence=1, room_sensor_1_1=208)
+        self.assertTrue(field.available)
         self.assertTrue(field.editable)
         for value in (15.9, 25.1, 21.05):
             with self.assertRaises(HomeAssistantError):
@@ -205,6 +245,10 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
             self.unit.read_holding_registers.side_effect = [[1], [raw]]
             await field.async_set_native_value(value)
             self.unit.write_register.assert_awaited_with(206, raw)
+            self.assertIsNone(field.native_value)
+            self.assertIsNotNone(field.extra_state_attributes["last_submission"])
+            self.assertNotIn("raw_value", field.extra_state_attributes)
+            self.assertEqual(NibeRoomThermostat(self.coordinator).native_target_temperature, value)
 
     async def test_six_dhw_fields_read_and_write_only_the_requested_setting(self):
         words = [450, 420, 390, 480, 450, 420]

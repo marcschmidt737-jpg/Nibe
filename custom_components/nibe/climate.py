@@ -70,23 +70,15 @@ class NibeRoomThermostat(NibeLocalEntity, ClimateEntity):
         return self.value_for("room_sensor_1_1")
 
     @property
-    def _room_target(self) -> float | None:
-        value = self.value_for(ROOM_TARGET.key)
-        if value is not None and self._attr_min_temp <= value <= self._attr_max_temp:
-            return value
-        return None
-
-    @property
     def native_target_temperature(self) -> float | None:
-        """The room setpoint does not control the weather-only curve."""
-        return self._room_target if self.hvac_mode == HVACMode.HEAT else None
+        """Show only a command confirmed in this session while heating."""
+        return self.coordinator.last_room_target if self.hvac_mode == HVACMode.HEAT else None
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
         """Keep manual control candidates visible for comparison only."""
         return {
             "room_influence_h202": self.value_for(ROOM_INFLUENCE.key),
-            "room_target_h206": self._room_target,
             "room_factor_h210": self.value_for("room_factor"),
             "manual_heating_allowed_h181": self.value_for("manual_heating_allowed"),
             "operating_mode_h237": self.value_for("operating_mode_external"),
@@ -94,9 +86,9 @@ class NibeRoomThermostat(NibeLocalEntity, ClimateEntity):
         }
 
     def _check_room_control(self) -> None:
-        if not self.available or self.native_current_temperature is None or self._room_target is None:
+        if not self.available or self.native_current_temperature is None:
             raise HomeAssistantError(
-                "Raumregelung benötigt gültige Werte für BT50, Raumeinfluss und Raumsollwert."
+                "Raumregelung benötigt gültige Werte für BT50 und Raumeinfluss."
             )
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:

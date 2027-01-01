@@ -1,8 +1,8 @@
 ![NIBE](https://raw.githubusercontent.com/marcschmidt737-jpg/Nibe/main/custom_components/nibe/brand/logo.png)
 
-# NIBE for Home Assistant · v1.0.0-rc.1
+# NIBE for Home Assistant · v1.0.0-rc.2
 
-> **Early development. Installation is currently discouraged.** VVM S320 and ERS10-400 controls are enabled on installation and upgrade. Review existing automations before restarting. Check the readings on your controller before relying on them.
+> **Public release candidate · Unstable.** Testing is open to everyone under the [public evaluation license](LICENSE). Installation on systems that require stable operation is discouraged. VVM S320 and ERS10-400 controls are enabled on installation and upgrade. Review existing automations before restarting. Check the readings on your controller before relying on them.
 
 This custom integration connects Home Assistant to a NIBE controller over local Modbus TCP. One connection supplies three device pages. The project targets **Home Assistant Core 2026.12.4** and uses Home Assistant's shared Modbus integration.
 
@@ -14,18 +14,32 @@ This custom integration connects Home Assistant to a NIBE controller over local 
 
 ## Access and testing
 
-This repository is public for review. Installation and testing require a personal written invitation from the owner under the [limited evaluation license](LICENSE). Issues, feature requests and pull requests from forks are welcome. The owner alone maintains the project. VVM S320, F2050 and ERS10-400 have all reached release candidate status. The first candidate is `1.0.0-rc.1`. The stable release is pending. See [contribution and version policy](CONTRIBUTING.md).
+Anyone may download and test the unmodified integration privately and noncommercially on systems under their control. No invitation is required. Review the [license](LICENSE) and [known issues](KNOWN_ISSUES.md) first. The owner maintains the repository. [Issue reports](https://github.com/marcschmidt737-jpg/Nibe/issues), feature requests and pull requests from forks are welcome. See the [contribution and version policy](CONTRIBUTING.md).
 
-## Install or update for invited testers
+## Install or update
+
+[![Open NIBE in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=marcschmidt737-jpg&repository=Nibe&category=integration)
+
+### Marketplace · Home Assistant 2026.11 and later
 
 1. Enable Modbus TCP on the controller. Record its host, TCP port (usually 502) and unit ID (usually 1).
-2. In the Home Assistant Marketplace or HACS, add [this repository](https://github.com/marcschmidt737-jpg/Nibe) as a custom **Integration** repository and download NIBE. For manual installation, copy the complete `custom_components/nibe` folder into your Home Assistant configuration directory under `custom_components/nibe`.
-3. Restart Home Assistant. For a new installation, open **Settings → Devices & services → Add integration → NIBE** and enter the connection details.
-4. After updating, keep the existing configuration entry. Verify the version on the NIBE page. The outdoor unit now appears as **NIBE F2050**. Its device identifier is unchanged. User-defined names and existing entity IDs may retain the previous wording.
-5. **Upgrading to 1.0.0-rc.1.** Replace any reference to the old H210 diagnostic sensor with the new room influence factor number under **Configuration**. The unavailable GP6 sensor has been removed. The device names and identifiers stay unchanged. All three devices list Nibe Energy Systems as their manufacturer. The ERS and VVM model descriptions now include the device type.
-6. **Upgrading from before 0.9.2.** The device name stays **NIBE F2050**. Setup now uses I1453 to show the model suffix for sizes 6 and 10. Type 21 in I1452 adds the air-to-water description. Remove references to the retired I1452 diagnostic sensor. Check automations for whole-degree hot water settings and the new yes/no states of H202.
-7. **Upgrading from before 0.9.1.** Replace references to the ERS bypass sensor with the new number entity H1044. Check templates that expect numeric states for alarms, defrost details or current COP. The raw alarm and defrost codes remain available as `raw_value`.
-8. Update dashboard and automation references to the two design temperature sensors. Their values now appear as editable number entities. The PV switches and the extra hot water button replace their three duplicate diagnostic readings. The separate boost status and countdown remain available as sensors.
+2. Use the Marketplace button above or go to **Settings → Marketplace → Add from link**. Connect GitHub if prompted. Paste the custom repository URL `https://github.com/marcschmidt737-jpg/Nibe` under **GitHub link**. Select **Add**. If asked for the type, choose **Integration**.
+3. Open NIBE and select **Install**. To select a published candidate such as `1.0.0-rc.2`, use the version picker. Enable **Include pre-releases** in the project menu for future RC updates. [Marketplace guide](https://www.home-assistant.io/integrations/marketplace/) · [Pre-release updates](https://contributors.home-assistant.io/marketplace/guides/releases/)
+4. Restart Home Assistant. For a new installation, open **Settings → Devices & services → Add integration → NIBE** and enter the connection details.
+5. When updating, keep the existing configuration entry. Check the version on the NIBE page. User-defined names and existing entity IDs may retain previous wording.
+
+### Other installation options
+
+- **Earlier Home Assistant versions with HACS installed.** Open HACS → ⋮ → **Custom repositories**, enter `https://github.com/marcschmidt737-jpg/Nibe`, choose **Integration** and select **Add**. Download NIBE and restart Home Assistant. [HACS custom repositories](https://www.hacs.xyz/docs/faq/custom_repositories/)
+- **Manual installation.** Copy the full `custom_components/nibe` directory from the chosen release into `/config/custom_components/nibe`. Restart Home Assistant and add NIBE under Devices & services.
+
+### Upgrade notes
+
+- **1.0.0-rc.2.** The room target number is an input-only field. Review automations that previously read its state. Switching the HA thermostat from Heat to Auto now resets the room target to **20 °C**. If you use the [optional dashboard card](docs/nibe-room-target.js), replace the file in `/config/www/` and reload the dashboard.
+- **Upgrading from before 1.0.0-rc.1.** Replace any reference to the old H210 diagnostic sensor with the new room influence factor number under **Configuration**. The unavailable GP6 sensor has been removed. The device names and identifiers stay unchanged. All three devices list Nibe Energy Systems as their manufacturer. The ERS and VVM model descriptions now include the device type.
+- **Upgrading from before 0.9.2.** The device name stays **NIBE F2050**. Setup now uses I1453 to show the model suffix for sizes 6 and 10. Type 21 in I1452 adds the air-to-water description. Remove references to the retired I1452 diagnostic sensor. Check automations for whole-degree hot water settings and the new yes/no states of H202.
+- **Upgrading from before 0.9.1.** Replace references to the ERS bypass sensor with the new number entity H1044. Check templates that expect numeric states for alarms, defrost details or current COP. The raw alarm and defrost codes remain available as `raw_value`.
+- Update dashboard and automation references to the two design temperature sensors. Their values now appear as editable number entities. The PV switches and the extra hot water button replace their three duplicate diagnostic readings. The separate boost status and countdown remain available as sensors.
 
 Setup reads input register 1. Normal polling runs every 30 seconds. A failed block leaves the other blocks available. The default 32-bit word order is **little** (low word first). Confirm this against the controller before changing it. The diagnostic option controls additional raw sensors. Register attributes include the address, original words, scaling and verification notes.
 
@@ -38,7 +52,7 @@ The supported controls are available even if an older installation had writes di
 | VVM S320 | Heating curve and offset | 0–15 and −10 to +10, in whole steps |
 | VVM S320 | Design outdoor temperature (H140) and temperature difference at design conditions (H141) | −40.0 to +20.0 °C and 1.0 to 25.0 °C, both in 0.1 °C steps |
 | VVM S320 | Room influence factor (H210) | 0.0–6.0 in 0.1 steps. Changes are read back from the controller. |
-| VVM S320 | Room thermostat | Auto or Heat. In Heat mode the target range is 16.0–25.0 °C in 0.1 °C steps. |
+| VVM S320 | Room thermostat | Auto or Heat. Enter 16.0–25.0 °C in 0.1 °C steps in Heat mode. Heat → Auto resets the target to 20 °C. |
 | VVM S320 | Hot water start and stop temperatures | Six configuration boxes, 5–70 °C in 1 °C steps, subject to the other thresholds |
 | VVM S320 | Hot water comfort | Low (0), medium (1), high (2), Smart Control (4) |
 | VVM S320 | Extra hot water | One press sends 1 once. The controller handles expiry. Remaining minutes are a read-only sensor. Zero or an empty timer displays as inactive. |
@@ -54,16 +68,18 @@ Each setting is validated before writing and read back afterwards. If a command 
 
 ## Thermostat, water heater and ventilation
 
-**Room thermostat.** Auto uses the weather curve without room influence (H202 = 0). Heat enables BT50 feedback (H202 = 1). Select Heat before adjusting the room target (H206). The thermostat shows the measured temperature from I26. The regular read-only H202 sensor shows `nein` (0) or `ja` (1). The room influence factor H210 is a configuration field. It shows the controller value and can be set independently of the mode. Editing it leaves H202 and the room target unchanged. The H206 number field retains its value in Auto and shows a lock icon. Room target writes require valid room feedback and a fresh H202 value of 1. Check the effect at the controller on first use, especially if the factor is zero. [NIBE room sensor registers](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=42) and [Home Assistant climate modes](https://contributors.home-assistant.io/core/entities/climate/)
+**Room thermostat.** Auto uses the weather curve without room influence (H202 = 0). Heat enables BT50 feedback (H202 = 1). Select Heat before adjusting the room target (H206). The thermostat shows the measured temperature from I26. The regular read-only H202 sensor shows `nein` (0) or `ja` (1). The room influence factor H210 is a configuration field. It shows the controller value and can be set independently of the mode. Editing it leaves H202 and the room target unchanged. The H206 number accepts new input only. It never displays a stored setpoint. Home Assistant can label it unknown while ready for input and unavailable when disabled. Enter a target in Heat mode with a valid BT50 reading. H202 is checked again immediately before writing. The integration reads H206 only to confirm a command. The thermostat can display the last target confirmed during this session. Changes made directly at the controller are not tracked. Check the effect at the controller on first use, especially if the factor is zero. [NIBE room sensor registers](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=42) and [Home Assistant climate modes](https://contributors.home-assistant.io/core/entities/climate/)
 
-**Optional greyed-out dashboard field.** The standard number row can still look editable in Auto. The integration rejects such writes. To display the actual value in a disabled box, copy [nibe-room-target.js](docs/nibe-room-target.js) to `/config/www/`, [register the JavaScript module](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources/) as `/local/nibe-room-target.js` and add a manual card. Substitute your actual H206 entity ID.
+**Heat → Auto.** When switching through the HA thermostat, NIBE first sets the room target to 20 °C and confirms it, then disables room influence. An unconfirmed reset stops the switch. If the second step fails, the target may already be 20 °C. Check both settings on the controller. Starting Home Assistant or selecting Auto again does not trigger a reset.
+
+**Optional blank dashboard field.** This card clears the box after submission and disables it in Auto. Copy [nibe-room-target.js](docs/nibe-room-target.js) to `/config/www/`, [register the JavaScript module](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources/) as `/local/nibe-room-target.js` and add a manual card. Substitute your actual H206 entity ID.
 
 ```yaml
 type: custom:nibe-room-target
 entity: number.nibe_vvm_s320_raumtemperatur_soll
 ```
 
-**Off is deferred.** The integration leaves the plant operating mode, manual heating permission, cooling and auxiliary heat settings untouched. H181, H237 and H2743 are read-only thermostat attributes for comparison during the manual mode check. Switching to Auto only disables room feedback. [NIBE operating modes](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=12)
+**Off is deferred.** The integration leaves the plant operating mode, manual heating permission, cooling and auxiliary heat settings untouched. H181, H237 and H2743 are read-only thermostat attributes for comparison during the manual mode check. [NIBE operating modes](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=12)
 
 **Hot water tank.** A native [water heater entity](https://contributors.home-assistant.io/core/entities/water-heater/) displays the temperature at the top of the tank (BT7). Its four comfort profiles share H56 with the existing selector. The controller manages the actual water temperature. The tank has no separate power or setpoint command.
 
@@ -128,4 +144,4 @@ In a Home Assistant development environment with the Modbus dependency installed
 
 ## Project references
 
-The detailed project notes are in German. See the [change log](CHANGELOG.md), [field checks and known issues](KNOWN_ISSUES.md), [register inventory](registermatrix.csv), [register guide and sources](registeruebersicht.md) and [implementation notes](architektur.md).
+The detailed project notes are in German. See the [change log](CHANGELOG.md), [field checks and known issues](KNOWN_ISSUES.md), [register inventory](registermatrix.csv), [register guide and sources](registeruebersicht.md) [implementation notes](architektur.md) and the [release checklist](docs/RELEASE.md).

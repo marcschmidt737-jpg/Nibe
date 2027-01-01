@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -32,6 +34,7 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
     _attr_entity_category = EntityCategory.CONFIG
     _attr_mode = NumberMode.BOX
     _attr_icon = None
+    _last_submission: str | None = None
 
     def __init__(self, coordinator: NibeCoordinator, spec: RegisterSpec) -> None:
         super().__init__(coordinator, spec)
@@ -47,6 +50,8 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
             self._attr_icon = "mdi:plus-minus"
         elif spec.key == "room_factor":
             self._attr_icon = "mdi:tune"
+        elif spec.key == "room_target":
+            self._attr_icon = "mdi:home-thermometer-outline"
         elif spec.unit == "°C":
             self._attr_icon = "mdi:thermometer"
 
@@ -74,33 +79,41 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
         return bounds[1] if bounds else self._attr_native_max_value
 
     @property
-    def editable(self) -> bool:
-        if not self.available or self.native_value is None or self._bounds is None:
-            return False
+    def available(self) -> bool:
+        """H206 is a command field without a polled reading."""
         if self.spec.key == "room_target":
             return self.value_for("room_influence") == 1 and self.value_for("room_sensor_1_1") is not None
-        return True
+        return super().available
+
+    @property
+    def editable(self) -> bool:
+        if self.spec.key == "room_target":
+            return self.available
+        return self.available and self.native_value is not None and self._bounds is not None
 
     @property
     def icon(self) -> str | None:
-        if self.spec.key == "room_target" and not self.editable:
-            return "mdi:lock"
         return self._attr_icon
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
+        if self.spec.key == "room_target":
+            return {
+                "register_address": self.spec.address,
+                "editable": self.editable,
+                "last_submission": self._last_submission,
+            }
         return {**super().extra_state_attributes, "editable": self.editable}
 
     @property
     def native_value(self) -> float | None:
         """Return the setting only when it fits the control's valid range."""
+        if self.spec.key == "room_target":
+            return None
         reading = self.reading
         if reading is None or reading.error or reading.value is None:
             return None
         value = float(reading.value)
-        if self.spec.key == "room_target":
-            # A pre-existing controller value can lie outside our write limits.
-            return value if 5 <= value <= 30 else None
         if not self._attr_native_min_value <= value <= self._attr_native_max_value:
             return None
         return value
@@ -109,6 +122,13 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
         """Scale only after checking the exposed limits and step."""
         if self.spec.key == "room_target" and not self.editable:
             raise HomeAssistantError("Zuerst Heizen mit gültigem Raumfühler und Raumeinfluss wählen.")
-        await self.coordinator.async_write_control_register(
-            self.spec.address, setting_raw_value(self.spec, value)
-        )
+        try:
+            await self.coordinator.async_write_control_register(
+                self.spec.address, setting_raw_value(self.spec, value)
+            )
+        finally:
+            if self.spec.key == "room_target":
+                # Trigger a new UI state even though the number always stays empty.
+                self._last_submission = datetime.now(UTC).isoformat()
+                if getattr(self, "hass", None) is not None:
+                    self.async_write_ha_state()

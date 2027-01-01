@@ -193,7 +193,7 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 
 ## Projektregeln ab v0.9.0
 
-- Quellcode öffentlich einsehbar, Testbetrieb nach persönlicher schriftlicher Einladung gemäß [Lizenz](LICENSE). Vorschläge und Pull Requests sind willkommen. Die Projektpflege bleibt beim Inhaber.
+- Zu diesem Zeitpunkt war für den Testbetrieb eine persönliche Einladung erforderlich. Ab v1.0.0-rc.2 gelten öffentliche [Testbedingungen](LICENSE). Vorschläge und Pull Requests sind willkommen. Die Projektpflege bleibt beim Inhaber.
 - Bis zum ausdrücklich freigegebenen Release Candidate steigt ausschließlich die letzte Stelle der Version 0.9.x.
 
 ## v0.9.1 — Raumregelung, Brauchwassertemperaturen und Zuluft
@@ -254,6 +254,23 @@ Die F2050 und die VVM S320 erreichen wie die ERS10-400 den RC-Status. Die stabil
 - „Raumeinfluss Faktor“ wechselt von der Diagnose in die Konfiguration. Die Zahleneingabe zeigt H210 mit einer Nachkommastelle und akzeptiert 0,0 bis 6,0 in Schritten von 0,1. Die Integration liest den Wert nach dem Schreiben zurück. Die Einstellung ändert weder den Thermostatmodus noch die Solltemperatur.
 - Bestehende Dashboards und Automationen für den bisherigen H210-Sensor müssen auf die neue Zahleneingabe umgestellt werden.
 - Der nicht verfügbare GP6-Pumpenstatus entfällt. I2128 wird nicht mehr abgefragt und der bisherige Sensor wird beim Laden entfernt.
+
+## v1.0.0-rc.2 — Öffentlicher Test und Raumtemperatur
+
+### Vor dem Update
+
+- Die Vorabversion ist instabil. Jeder darf die unveränderte Integration auf eigenen Systemen privat und nichtkommerziell testen. Die Einladungspflicht entfällt. [Lizenz](LICENSE) und [Installationsanleitung](README.md#install-or-update) wurden angepasst.
+- Automationen, die den Zustand des Zahlenfelds „Raumtemperatur Soll“ auslesen, müssen angepasst werden. Wer die [optionale Karte](docs/nibe-room-target.js) nutzt, ersetzt die Datei und lädt das Dashboard neu.
+
+### VVM S320
+
+- „Raumtemperatur Soll“ zeigt das Symbol `mdi:home-thermometer-outline` und akzeptiert neue Eingaben ohne vorbelegten Wert. H206 entfällt aus dem regulären Leseplan. Nur nach einem Schreibbefehl wird das Register zur Bestätigung gelesen. In Auto und bei fehlendem BT50 ist das Feld deaktiviert.
+- Der Wechsel von Heizen auf Auto im HA-Thermostat setzt H206 auf 20 °C zurück. Nach Bestätigung wird der Raumeinfluss abgeschaltet. Bei fehlerhafter Bestätigung zeigt die Integration einen Fehler an. Weder Neustart noch erneute Auswahl von Auto lösen einen Reset aus.
+- Die Klimaentität zeigt im Heizmodus den zuletzt bestätigten Sollwert der Sitzung. Direkte Änderungen am Regler werden nicht erfasst.
+
+### Veröffentlichung
+
+- Die README enthält einen Marketplace-Direktlink sowie die manuelle Einrichtung über die Repository-URL. Die [Release-Anleitung](docs/RELEASE.md) enthält einen Textvorschlag für das GitHub-Pre-Release.
 
 ## Geplante nächste Schritte
 

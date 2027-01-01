@@ -6,6 +6,7 @@
   "dependencies": ["modbus"],
   "documentation": "https://github.com/marcschmidt737-jpg/Nibe",
   "iot_class": "local_polling",
-  "version": "1.0.0-rc.1",
+  "issue_tracker": "https://github.com/marcschmidt737-jpg/Nibe/issues",
+  "version": "1.0.0-rc.2",
   "homeassistant": "2026.9.0"
 }

@@ -1,19 +1,17 @@
-NIBE Custom Integration — Limited Evaluation License
+NIBE Custom Integration — Public Evaluation License
 
 Copyright (c) 2026 marcschmidt737-jpg and respective copyright holders.
 All rights reserved except as expressly granted below.
 
-Anyone may read and inspect the source. Anyone may use GitHub's fork and
-pull request tools to prepare and submit proposed changes to this project.
-You may make the copies and edits needed for that purpose. This permission
-does not include running the integration on equipment.
+Anyone may read and inspect the source. Anyone may download, install and
+run the unmodified integration on systems under their control for private,
+noncommercial testing and evaluation. No invitation or prior approval is
+required. You may keep backup copies for this purpose. Feedback is welcome.
 
-If the repository owner personally invites you in writing to test the
-integration, you may download, install and run the unmodified integration
-on systems under your control solely for private, noncommercial evaluation
-and feedback. You may keep backup copies for that purpose. This permission
-is personal, nontransferable and ends when the owner withdraws the invitation.
-After withdrawal, stop testing and remove the evaluation copies.
+Anyone may use GitHub's fork and pull request tools to prepare and submit
+proposed changes to this project. You may make the copies and edits needed
+for that purpose. The permission to test on equipment applies to the
+unmodified integration distributed by the project owner.
 
 No other use, modification, redistribution, sublicensing or commercial
 exploitation is authorized without separate written permission. Keep this

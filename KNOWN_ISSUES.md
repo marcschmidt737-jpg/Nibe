@@ -1,8 +1,8 @@
-# Prüfplan und bekannte Einschränkungen für v1.0.0-rc.1
+# Prüfplan und bekannte Einschränkungen für v1.0.0-rc.2
 
-Eine abgehakte Prüfung bezieht sich auf die bisher gemeldeten Beobachtungen an der Kombination VVM S320, F2050 und ERS10-400. Alle drei Module haben RC-Status. Die ERS10-400 befindet sich bereits in der Nutzungsphase. Für den ersten Release Candidate bleiben die folgenden Einzelprüfungen offen. Neu geänderte Softwarefunktionen sind bis zur Rückmeldung vom Gerät nur simuliert geprüft. Ein erfolgreicher Modbus-Rücklesevorgang allein belegt noch keine Wirkung an der Anlage.
+Eine abgehakte Prüfung bezieht sich auf die bisher gemeldeten Beobachtungen an der Kombination VVM S320, F2050 und ERS10-400. Alle drei Module haben RC-Status. Die ERS10-400 befindet sich bereits in der Nutzungsphase. Der zweite Release Candidate ist öffentlich zum privaten, nichtkommerziellen Testen freigegeben und gilt weiterhin als instabil. Es gelten die [Testbedingungen](LICENSE). Neu geänderte Softwarefunktionen sind bis zur Rückmeldung vom Gerät nur simuliert geprüft. Ein erfolgreicher Modbus-Rücklesevorgang allein belegt noch keine Wirkung an der Anlage.
 
-## Rückmeldungen und offene Prüfungen für v1.0.0-rc.1
+## Rückmeldungen und offene Prüfungen für v1.0.0-rc.2
 
 - [x] **KI-34 · Alarm** – I1975 und die Werte 0 (nein) und 221 (Niederdruckalarm) sind bestätigt. Weitere Codes mit Uhrzeit und Reglertext dokumentieren. Unbekannte Nummern bleiben sichtbar.
 - [x] **KI-35 · Quelle der Bypasstemperatur** – H1044 ist als Einstellwert bestätigt.
@@ -18,7 +18,7 @@ Eine abgehakte Prüfung bezieht sich auf die bisher gemeldeten Beobachtungen an 
 
 ## Zuerst nach dem Update
 
-- [ ] **KI-19 · Update** – Version 1.0.0-rc.1 prüfen. Verweise auf den bisherigen Diagnosesensor H210 auf die Zahleneingabe umstellen. Der GP6-Sensor I2128 sollte fehlen. Eigene Gerätenamen und Historien der unveränderten Entitäten sollen erhalten bleiben.
+- [ ] **KI-19 · Update** – Version 1.0.0-rc.2 prüfen. Bei Nutzung der optionalen Raumtemperaturkarte die JavaScript-Datei aktualisieren. Verweise auf den bisherigen Diagnosesensor H210 auf die Zahleneingabe umstellen. Der GP6-Sensor I2128 sollte fehlen. Eigene Gerätenamen und Historien der unveränderten Entitäten sollen erhalten bleiben.
 - [ ] **KI-21 · Sichtbarkeit** – „Raumeinfluss aktiv“ bleibt unter Sensoren und „Raumeinfluss Faktor“ unter Konfiguration sichtbar, auch bei abgeschalteter Diagnose. Bei aktiver Diagnose erscheinen „Verdichterleistung thermisch“ und „Abtauung Detail“.
 - [ ] **KI-46 · Raumeinfluss Faktor** – H210 mit dem Regler vergleichen. Bei der nächsten vorgesehenen Anpassung einen zulässigen Wert in 0,1-Schritten setzen und am Gerät gegenprüfen. Die Anzeige soll nach dem nächsten Abruf übereinstimmen. Modus H202 und Sollwert H206 sollen unverändert bleiben.
 - [ ] **KI-08 · Verdichterstatus** – Im Stillstand und im Betrieb `raw_value`, `scaled_value`, `status_register` und `status_text` mit I1803 und dem Regler vergleichen. I141 ist eine Frequenzgrenze. Bei unklarer Codierung sollte I1803 als Quelle erscheinen. Bis zur Klärung keine Regelung darauf stützen.
@@ -50,7 +50,9 @@ Einstellungen nur einzeln und bei Bedarf verändern. Vorherigen Wert und Zeitpun
 - [x] **KI-12 · Mehr Brauchwasser** – Die bestätigte Restdauer H225 ist als regulärer Sensor verfügbar. Taster H697 und Status I1078 bleiben getrennt.
 - [ ] **KI-13 · PV-Schalter** – Bei vorhandenem PV-Modul die beiden Einstellungen H1069 und H1070 unabhängig mit dem Regler vergleichen. Die Einstellung und ein tatsächlich vorhandener PV-Überschuss sind verschiedene Zustände.
 - [x] **KI-20 · Raumeinfluss aktiv** – H202 ist als regulärer Sensor bestätigt. 0 bedeutet „nein“, 1 bedeutet „ja“.
-- [ ] **KI-44 · Raumtemperatur Soll** – Die Wirkung von H206 bei aktivem Raumeinfluss prüfen. In Auto muss das Feld ablesbar und gegen Schreiben gesperrt bleiben. H210 ist über ein eigenes Zahlenfeld einstellbar.
+- [ ] **KI-44 · Raumtemperatur Soll** – In Heizen mit gültigem BT50 eine neue Temperatur eingeben. Am Regler die Übernahme prüfen. Die Zahleneingabe soll leer bleiben und das Haussymbol mit Thermometer tragen. Home Assistant kann für das leere Feld „Unbekannt“ und in Auto „Nicht verfügbar“ anzeigen. Die optionale Karte muss die Eingabe nach dem Absenden leeren. Das Thermostat zeigt nur in dieser Sitzung bestätigte Sollwerte. Änderungen direkt am Gerät erscheinen daher nicht automatisch.
+- [ ] **KI-47 · Wechsel auf Auto** – Beim nächsten regulären Wechsel von Heizen auf Auto im HA-Thermostat am Regler zuerst 20 °C und anschließend deaktivierten Raumeinfluss prüfen. Erneutes Auswählen von Auto darf keinen Befehl erzeugen. Falls eine Fehlermeldung erscheint, beide Werte am Gerät kontrollieren.
+- [ ] **KI-48 · Öffentlicher Installationstest** – Repository über „Über Link hinzufügen“ im Marketplace öffnen, nach der Veröffentlichung die Vorabversion wählen und die installierte Version nach dem Neustart prüfen. Rückmeldungen mit Geräte- und Firmwareversion bitte ohne persönliche Daten oder Zugangsdaten einreichen.
 - [ ] **KI-30 · Aus bleibt gesperrt** – Bei einer ohnehin vorgesehenen Prüfung der manuellen Betriebsart die Thermostattribute `manual_heating_allowed_h181`, `operating_mode_h237` und `operating_mode_h2743` vor und nach der Änderung am Regler protokollieren. Die Anzeige für Heizfreigabe, Kühlung und Zusatzheizung mit erfassen. Bis zur Auswertung bleiben diese Register rein lesend.
 - [ ] **KI-31 · Boiler** – Die Temperatur muss BT7 entsprechen. Niedrig, Mittel, Hoch und Smart Control im Boiler und im bisherigen Dropdown vergleichen. Eine Umstellung an der Anlage sollte nach dem nächsten Abruf in beiden erscheinen.
 - [x] **KI-32 · Lüftungsanlage** – BT22 als Isttemperatur und alle fünf Lüftungsprofile sind mit der ERS-Freigabe bestätigt.

@@ -18,6 +18,7 @@ class NibeRoomTarget extends HTMLElement {
         output:empty { display: none }
       </style>
       <ha-card><form>
+        <ha-icon icon="mdi:home-thermometer-outline"></ha-icon>
         <label for="target">Raumtemperatur Soll<small></small></label>
         <span><input id="target" type="number" required disabled> <span id="unit"></span></span>
         <button disabled>Setzen</button>
@@ -41,7 +42,7 @@ class NibeRoomTarget extends HTMLElement {
         this.error.textContent = error.message || "Änderung fehlgeschlagen. Am Regler prüfen.";
       } finally {
         this.pending = false;
-        this.previous = undefined;
+        this.input.value = "";
         this.render();
       }
     };
@@ -50,7 +51,7 @@ class NibeRoomTarget extends HTMLElement {
   setConfig(config) {
     if (!config.entity?.startsWith("number.")) throw new Error("H206 als number-Entität auswählen.");
     this.entity = config.entity;
-    this.previous = undefined;
+    this.input.value = "";
     this.render();
   }
 
@@ -62,20 +63,19 @@ class NibeRoomTarget extends HTMLElement {
   render() {
     const state = this.api?.states[this.entity];
     const attrs = state?.attributes;
-    const valid = attrs?.register_address === 206 && Number.isFinite(Number(state.state));
+    // An empty command field has the HA state "unknown" even when editable.
+    const valid = attrs?.register_address === 206 && state.state !== "unavailable";
     const editable = valid && attrs.editable === true;
-    const value = valid ? state.state : "";
-    if (value !== this.previous || !editable) this.input.value = value;
-    this.previous = value;
+    if (!editable) this.input.value = "";
     this.input.disabled = this.button.disabled = !editable || !!this.pending;
-    this.status.textContent = !valid ? "Wert nicht verfügbar" :
-      editable ? "Heizen mit Raumeinfluss" : "Nur Anzeige";
+    this.status.textContent = editable ? "Heizen mit Raumeinfluss" :
+      "Heizen wählen und Raumfühler prüfen";
     if (valid) {
       this.input.min = attrs.min;
       this.input.max = attrs.max;
       this.input.step = attrs.step;
     }
-    this.unit.textContent = valid ? attrs.unit_of_measurement : "";
+    this.unit.textContent = attrs?.unit_of_measurement || "°C";
   }
 }
 

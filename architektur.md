@@ -1,4 +1,4 @@
-# Architektur der NIBE-Integration v1.0.0-rc.1
+# Architektur der NIBE-Integration v1.0.0-rc.2
 
 ## Verbindung und Geräte
 
@@ -25,7 +25,7 @@ Beim Einrichten und Neuladen erzeugt `nibe_device_info` die [Geräteinformatione
 
 ## Leseplan und Fehlerverhalten
 
-1. `REGISTERS` enthält 87 reguläre Quellen, darunter sechs für den Raumthermostat. `CURVE_LIMITS` ergänzt zwei Vorlaufgrenzen. Nur bei Kurve 0 folgt ein eigener Leseblock `CURVE_POINTS` mit den sieben Stützpunkten. H22 wird ausschließlich beim manuellen Filterreset angesprochen. Die [vollständige Matrix](registermatrix.csv) dient als Nachweis. Sie wird zur Laufzeit nicht geladen.
+1. `REGISTERS` enthält 87 Registerdefinitionen. Der reguläre Leseplan `POLL_REGISTERS` enthält 86 davon. H206 wird ausschließlich unmittelbar nach einem Schreibbefehl zur Bestätigung gelesen. `CURVE_LIMITS` ergänzt zwei Vorlaufgrenzen. Nur bei Kurve 0 folgt ein eigener Leseblock `CURVE_POINTS` mit den sieben Stützpunkten. H22 wird ausschließlich beim manuellen Filterreset angesprochen. Die [vollständige Matrix](registermatrix.csv) dient als Nachweis. Sie wird zur Laufzeit nicht geladen.
 2. Der Leseplan sortiert nach Registertyp und Adresse. Benachbarte Wörter bilden Blöcke von höchstens 120 Wörtern. Zwischenräume werden übersprungen. 32-Bit-Werte belegen zwei Wörter.
 3. Der Coordinator liest alle 30 Sekunden. Er erhält die Rohwörter, bildet den vorzeichenrichtigen Zahlenwert und wendet erst dann den Divisor an. Bei 8-Bit-Werten zählt das niedrige Byte. Bei 32-Bit-Werten ist das niedrigere Wort zuerst die bestätigte Voreinstellung. [Hinweise zum Abfrageintervall](https://contributors.home-assistant.io/core/quality-scale/appropriate-polling/)
 4. Falsche Blocklängen und Übertragungsfehler betreffen den jeweiligen Block. Bekannte ungültige Rohwerte sperren die einzelne Quelle. Wenn kein Block erfolgreich ist, meldet der Coordinator `UpdateFailed`. Die nächste Abfrage nutzt wieder die gemeinsame Modbus-Unit.
@@ -53,7 +53,7 @@ VVM und ERS stellen die nachfolgenden Einstellungen unabhängig von der Diagnose
 | VVM S320 | 56 Warmwasserkomfort über Boiler und Auswahl | 0 Niedrig, 1 Mittel, 2 Hoch, 4 Smart Control |
 | VVM S320 | 58–60 Start und 62–64 Stopp für Brauchwasser | 5 bis 70 °C in ganzen Grad, abhängig von den Nachbarstufen |
 | VVM S320 | 140 NAT / Norm Außentemperatur und 141 NAT / Delta T | −40,0 bis +20,0 °C und 1,0 bis 25,0 °C, jeweils Schritt 0,1 °C |
-| VVM S320 | 202 Raumeinfluss und 206 Raumsollwert | 0 oder 1 und bei aktivem Raumeinfluss 16,0 bis 25,0 °C in Schritten von 0,1 °C |
+| VVM S320 | 202 Raumeinfluss und 206 Raumsollwert | 0 oder 1 und bei aktivem Raumeinfluss 16,0 bis 25,0 °C in Schritten von 0,1 °C. Heizen → Auto setzt zuerst 20 °C |
 | VVM S320 | 210 Raumeinfluss Faktor | 0,0 bis 6,0 in Schritten von 0,1. Einheitenlos, u8 mit Faktor 10 |
 | VVM S320 | 697 Mehr Brauchwasser | Einmalig 1 pro Tastendruck. H225 ist die nur lesbare Restdauer. |
 | VVM S320 | 1069 und 1070 PV-Einfluss | 0 oder 1 |
@@ -69,7 +69,8 @@ Die sechs bestätigten BW-Felder berechnen ihre Grenzen aus den letzten gültige
 
 ### Raumthermostat, Boiler und Lüftung
 
-- Die [Klimaentität](https://contributors.home-assistant.io/core/entities/climate/) der VVM liest BT50 an I26. H202 = 0 entspricht Auto mit Heizkurve. H202 = 1 entspricht Heizen mit Raumeinfluss. Nur dann ist H206 der aktive Sollwert. Die Zahleneingabe zeigt H206 auch in Auto. Zum Ändern muss Heizen bereits aktiv sein. Die Integration prüft H202 unmittelbar vor dem Schreiben erneut. Das Attribut `editable` steuert die optionale [Dashboard-Karte](docs/nibe-room-target.js). Die HA-Geräteansicht behält den Zahlenwert mit Schlosssymbol. Ein fehlender Raumwert oder ein ungültiger Sollwert verhindert die Aktivierung. Bereits nachweislich aktiver Raumeinfluss lässt sich auch bei fehlendem BT50 wieder deaktivieren.
+- Die [Klimaentität](https://contributors.home-assistant.io/core/entities/climate/) liest BT50 an I26. H202 = 0 steht für Auto, H202 = 1 für Heizen mit Raumeinfluss. „Raumtemperatur Soll“ ist ein reines Eingabefeld mit `mdi:home-thermometer-outline`. Es liefert keinen Wert und ist nur mit aktivem Raumeinfluss und gültigem BT50 verfügbar. Die [optionale Karte](docs/nibe-room-target.js) akzeptiert den leeren HA-Zustand und leert die Eingabe nach dem Absenden. Die Klimaentität kann im Heizbetrieb den zuletzt bestätigten Befehl der laufenden Sitzung anzeigen. Änderungen am Regler werden nicht nachgeführt.
+- Bei Heizen → Auto liest der Coordinator H202 unter derselben Schreibsperre wie die Temperaturbefehle. Bei 1 schreibt er H206 = 200 und prüft das Ergebnis. Erst dann schreibt er H202 = 0 und prüft erneut. Ein abweichender erster Rücklesewert stoppt den Wechsel. Schlägt die zweite Bestätigung fehl, können bereits 20 °C gelten. Die Integration meldet den Teilzustand und fordert eine Aktualisierung an. Bei bereits aktivem Auto, bei der Einrichtung und im normalen Abfragezyklus erfolgt keine Rückstellung. Die anlagenweite Betriebsart bleibt unberührt.
 - H202 ist zusätzlich als bestätigter regulärer Sensor mit „nein“ und „ja“ sichtbar. H202 wird nur über die Moduswahl gesteuert. Die Zahleneingabe für H210 zeigt den Reglerwert an. Sie schreibt nur H210 und prüft das Ergebnis durch Rücklesen. Das Thermostat behält das Attribut `room_factor_h210`. H181, H237 und H2743 bleiben lesende Thermostatattribute. Sie sind von Schreibzugriffen ausgeschlossen. Die Thermostatmodi beziehen sich auf den Raumeinfluss. Sie treffen keine Aussage über den Verdichterlauf. Aus bleibt bis zur Prüfung des manuellen Anlagenbetriebs zurückgestellt.
 - Der [Brauchwasserspeicher](https://contributors.home-assistant.io/core/entities/water-heater/) verwendet BT7 als Istwert. Nur die Betriebsarten von H56 sind wählbar. Die ERS stellt den Modus `fan_only` mit H104 als Lüftungsprofil und BT22 als Isttemperatur bereit. Beide Geräte verwenden mit den bestehenden Auswahllisten dieselbe Zuordnung von Registercodes und denselben Messstand. Neue Abfragen für die beiden Auswahllisten entfallen.
 

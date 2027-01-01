@@ -1,15 +1,15 @@
-# NIBE-Registerübersicht für v1.0.0-rc.1
+# NIBE-Registerübersicht für v1.0.0-rc.2
 
 ## Herkunft und Leseschlüssel
 
-Die [Matrix](registermatrix.csv) enthält die 893 Datensätze des Anlagenexports in dessen Reihenfolge. Am Ende stehen die Ergänzungen I2166 und I2128. Von 895 Einträgen sind 353 Input- und 542 Holding-Register. Die Integration liest 52 Input- und 37 Holding-Register in 60 Blöcken im Normalbetrieb. Bei eigener Kurve kommen sieben Holding-Register hinzu. H22 dient ausschließlich dem manuell ausgelösten Reset.
+Die [Matrix](registermatrix.csv) enthält die 893 Datensätze des Anlagenexports in dessen Reihenfolge. Am Ende stehen die Ergänzungen I2166 und I2128. Von 895 Einträgen sind 353 Input- und 542 Holding-Register. Die Integration liest 52 Input- und 36 Holding-Register in 59 Blöcken im Normalbetrieb. Bei eigener Kurve kommen sieben Holding-Register hinzu. H22 dient ausschließlich dem manuell ausgelösten Reset. H206 wird nur unmittelbar nach einer Änderung zur Bestätigung gelesen.
 
 **I** kennzeichnet Input-Register (FC04), **H** Holding-Register (FC03). Adressen sind Modbus-Adressen ohne zusätzlichen Versatz. Zeilennummern dienen nur der Orientierung. So stehen Gesamtproduktion und Gesamtverbrauch im Original mit Kopfzeile in den Zeilen 837 und 838. Die Originalspalten bleiben auch bei abweichenden Beschreibungen in anderen Firmwareständen erhalten.
 
 Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F2050 und ERS 1/AZ30 für die ERS10-400. Die VVM S320 stellt auch gemeinsame Anlagenwerte bereit. Die Zuordnung zur Gerätekarte beschreibt allein die Anzeige in Home Assistant.
 
-- `confirmed` steht für eine bestätigte Ablesung, Codierung oder dokumentierte Quelle. 49 der 96 Lesequellen tragen diesen Status.
-- `probable` kennzeichnet 29 plausible Zuordnungen mit offenen Praxisfragen. Bei 18 weiteren aktiven Quellen ist die Bedeutung oder die installierte Variante noch offen (`unknown`).
+- `confirmed` steht für eine bestätigte Ablesung, Codierung oder dokumentierte Quelle. 49 der 95 Lesequellen tragen diesen Status.
+- `probable` kennzeichnet 28 plausible Zuordnungen mit offenen Praxisfragen. Bei 18 weiteren aktiven Quellen ist die Bedeutung oder die installierte Variante noch offen (`unknown`).
 - `excluded` kennzeichnet ausgeschlossene oder entfernte Quellen. Eine Lesebestätigung gibt keine Schreibrechte. Nur die in der [Architektur](architektur.md) aufgeführten Holding-Register haben Bedienelemente.
 
 ## VVM S320
@@ -33,7 +33,7 @@ Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F205
 | H58, H59, H60 | BW Hoch, Normal und Niedrig Starttemperatur | s16 ÷ 10 °C, bestätigte Eingabefelder in ganzen Grad mit Rücklesen. |
 | H62, H63, H64 | BW Hoch, Normal und Niedrig Stopptemperatur | s16 ÷ 10 °C, bestätigte Eingabefelder in ganzen Grad mit Rücklesen. |
 | H140, H141 | NAT / Norm Außentemperatur und NAT / Delta T | Einstellbar in 0,1 °C. H140 von −40,0 bis +20,0 °C. H141 von 1,0 bis 25,0 °C. Beide s16 ÷ 10. Das gleich nummerierte I141 bleibt unabhängig. |
-| H202, H206 | Raumthermostat für Klimatisierungssystem 1 | H202 aktiviert den Raumeinfluss mit 1, Auto setzt 0. „Raumeinfluss aktiv“ zeigt H202 als bestätigten Sensor mit 0 = nein und 1 = ja. „Raumtemperatur Soll“ zeigt H206 in beiden Modi an. Einstellbar bei aktivem Raumeinfluss von 16,0 bis 25,0 °C (s16 ÷ 10). |
+| H202, H206 | Raumthermostat für Klimatisierungssystem 1 | H202 aktiviert den Raumeinfluss mit 1, Auto setzt 0. „Raumeinfluss aktiv“ zeigt H202 als bestätigten Sensor mit 0 = nein und 1 = ja. „Raumtemperatur Soll“ bleibt als Eingabefeld leer. H206 wird nicht zyklisch gelesen. Einstellbar bei aktivem Raumeinfluss von 16,0 bis 25,0 °C (s16 ÷ 10). |
 | H210 | Raumeinfluss Faktor | Konfiguration, 0,0 bis 6,0 in 0,1-Schritten. u8 ÷ 10, einheitenlos. Beispiel 2,5 entspricht Rohwert 25. Rücklesen nach dem Schreiben. |
 | H181, H237, H2743 | Heizfreigabe und Betriebsarten | Ausschließlich Attribute zur Prüfung der manuellen Betriebsart. Keine Umschaltung und kein Schreibzugriff. |
 | H56 | Warmwasserkomfort | Sensor, Auswahl und Boiler verwenden 0 = Niedrig, 1 = Mittel, 2 = Hoch, 4 = Smart Control. |
@@ -57,7 +57,7 @@ NIBE beschreibt GP6 als [zweite Heizungsumwälzpumpe](https://assetstore.nibe.se
 
 Die [NIBE-Registerübersicht](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=8) bestätigt BT50 an I26. Die [Registerliste, Seiten 42 und 43](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=42) unterscheidet H202 für die Aktivierung, H206 für den Sollwert und H210 für den Faktor. Das gesonderte Zonenregister H2505 bleibt unberührt. Die Anzeige von H202 ist bestätigt. Die Wirkung von H206 bleibt separat zu prüfen.
 
-Für „Aus“ ist die Betriebsart entscheidend. Laut [NIBE, Seite 12](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=12) wirkt H181 auf die Heizfreigabe im manuellen Modus. Die Registerliste unterscheidet [H237 für eine externe Vorgabe](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=43) und [H2743 für die Betriebsart](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=73). Diese drei Register bleiben schreibgeschützt. „Auto“ am Raumthermostat schaltet nur den Raumeinfluss ab.
+Für „Aus“ ist die Betriebsart entscheidend. Laut [NIBE, Seite 12](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=12) wirkt H181 auf die Heizfreigabe im manuellen Modus. Die Registerliste unterscheidet [H237 für eine externe Vorgabe](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=43) und [H2743 für die Betriebsart](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=73). Diese drei Register bleiben schreibgeschützt. Beim Wechsel von Heizen auf Auto am HA-Thermostat setzt die Integration zuerst H206 auf 20 °C (Rohwert 200) und bestätigt den Wert vor dem Abschalten des Raumeinflusses.
 
 Das [VVM-Handbuch, Menü 7.1.6.2](https://assetstore.nibe.se/hcms/v2.3/entity/document/875886/storage/ODc1ODg2LzAvbWFzdGVy#page=55) bestätigt die Bereiche für NAT und Delta T. Delta T ist die Differenz zwischen Vorlauf und Rücklauf bei Normaußentemperatur. Die [Modbus-Liste, Seite 41](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=41) benennt beide Adressen.
 
