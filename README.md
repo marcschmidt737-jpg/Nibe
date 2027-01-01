@@ -8,6 +8,8 @@
 
 **Erste stabile Version**
 
+**Optionale Anlagenübersicht** · Das [NIBE Dashboard](https://github.com/marcschmidt737-jpg/nibe-Dashboard#in-home-assistant-einrichten) zeigt F2050, VVM S320, Heizkreis und ERS10-400 mit animierten Gerätegrafiken, Verläufen und frei zuweisbaren Entitäten. Die separate Karte lässt sich über den [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=marcschmidt737-jpg&repository=nibe-Dashboard&category=plugin) oder HACS als benutzerdefiniertes Dashboard hinzufügen. Schreibaktionen sind anfangs deaktiviert.
+
 Diese unabhängige Integration basiert auf den ausgelesenen Modbus-Registern der NIBE-Geräte in der [Kompatibilitätsliste](COMPATIBILITY.md). Über eine lokale Modbus-TCP-Verbindung zur VVM S320 erhältst du detaillierte Messwerte. Home Assistant ordnet sie den drei physischen Geräten zu.
 
 **Die NIBE-Anlage regelt weiterhin selbstständig.** Die Schreibzugriffe dienen vor allem dem Bedienkomfort, etwa für mehr Brauchwasser, die Wunschraumtemperatur oder die Lüftungsstufe. Sie sind nicht invasiv. Home Assistant ändert ausgewählte Einstellungen am Regler, ohne die grundlegende Regelung zu ersetzen oder den Verdichter direkt zu schalten. Manche Einstellungen bleiben gespeichert und beeinflussen Komfort und Energieverbrauch. Prüfe deshalb vor dem Update deine Automationen.
@@ -232,6 +234,8 @@ In einer Home-Assistant-Entwicklungsumgebung mit Modbus-Abhängigkeiten startet 
 [Deutsch](#deutsch) · [Install or update](#install-or-update) · [Room thermostat](#room-thermostat) · [Compatibility](COMPATIBILITY.md) · [Changelog](CHANGELOG.md)
 
 **NIBE for Home Assistant · v1.0.0 · First stable version**
+
+**Optional system overview** · The [NIBE Dashboard](https://github.com/marcschmidt737-jpg/nibe-Dashboard#in-home-assistant-einrichten) brings the F2050, VVM S320, heating circuit and ERS10-400 together with animated equipment, history charts and configurable entity mappings. Add the separate card as a custom dashboard repository in the [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=marcschmidt737-jpg&repository=nibe-Dashboard&category=plugin) or HACS. Controls are off by default. The dashboard interface and setup instructions are in German.
 
 This independent integration is based on Modbus registers read from the NIBE equipment in the [compatibility list](COMPATIBILITY.md). It groups detailed readings by the three physical devices, all reached over one local Modbus TCP connection to the VVM S320.
 
