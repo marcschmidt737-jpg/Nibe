@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
     CONF_SHOW_DIAGNOSTICS,
+    F2050_CAPACITY_KW,
     HOT_WATER_MODES,
     VENTILATION_MODES,
     DeviceKey,
@@ -87,6 +88,8 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
         self._attr_native_unit_of_measurement = spec.unit
         if spec.unit == "kWh":
             self._attr_icon = "mdi:flash"
+        elif spec.key == "eb101_size":
+            self._attr_suggested_display_precision = 0
         elif spec.key == "flow_bf1":
             self._attr_suggested_display_precision = 1
         elif spec.key == "extra_dhw_minutes":
@@ -123,6 +126,8 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
             return f"{reading.value} min"
         if reading.value is None:
             return None
+        if self.spec.key == "eb101_size":
+            return F2050_CAPACITY_KW.get(reading.raw_value)
         if self.spec.key == "alarm_number":
             code = int(reading.value)
             if code < 0:

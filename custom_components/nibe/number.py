@@ -45,6 +45,8 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
             self._attr_icon = "mdi:chart-line"
         elif spec.key == "heating_curve_offset":
             self._attr_icon = "mdi:plus-minus"
+        elif spec.key == "room_factor":
+            self._attr_icon = "mdi:tune"
         elif spec.unit == "°C":
             self._attr_icon = "mdi:thermometer"
 

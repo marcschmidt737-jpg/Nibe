@@ -1,15 +1,15 @@
-# NIBE-Registerübersicht für v0.9.2
+# NIBE-Registerübersicht für v1.0.0-rc.1
 
 ## Herkunft und Leseschlüssel
 
-Die [Matrix](registermatrix.csv) enthält die 893 Datensätze des Anlagenexports in dessen Reihenfolge. Am Ende stehen die Ergänzungen I2166 und I2128. Von 895 Einträgen sind 353 Input- und 542 Holding-Register. Die Integration liest 53 Input- und 37 Holding-Register in 61 Blöcken im Normalbetrieb. Bei eigener Kurve kommen sieben Holding-Register hinzu. H22 dient ausschließlich dem manuell ausgelösten Reset.
+Die [Matrix](registermatrix.csv) enthält die 893 Datensätze des Anlagenexports in dessen Reihenfolge. Am Ende stehen die Ergänzungen I2166 und I2128. Von 895 Einträgen sind 353 Input- und 542 Holding-Register. Die Integration liest 52 Input- und 37 Holding-Register in 60 Blöcken im Normalbetrieb. Bei eigener Kurve kommen sieben Holding-Register hinzu. H22 dient ausschließlich dem manuell ausgelösten Reset.
 
 **I** kennzeichnet Input-Register (FC04), **H** Holding-Register (FC03). Adressen sind Modbus-Adressen ohne zusätzlichen Versatz. Zeilennummern dienen nur der Orientierung. So stehen Gesamtproduktion und Gesamtverbrauch im Original mit Kopfzeile in den Zeilen 837 und 838. Die Originalspalten bleiben auch bei abweichenden Beschreibungen in anderen Firmwareständen erhalten.
 
 Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F2050 und ERS 1/AZ30 für die ERS10-400. Die VVM S320 stellt auch gemeinsame Anlagenwerte bereit. Die Zuordnung zur Gerätekarte beschreibt allein die Anzeige in Home Assistant.
 
-- `confirmed` steht für eine bestätigte Ablesung, Codierung oder dokumentierte Quelle. 49 der 97 Lesequellen tragen diesen Status.
-- `probable` kennzeichnet 29 plausible Zuordnungen mit offenen Praxisfragen. Bei 19 weiteren aktiven Quellen ist die Bedeutung oder die installierte Variante noch offen (`unknown`).
+- `confirmed` steht für eine bestätigte Ablesung, Codierung oder dokumentierte Quelle. 49 der 96 Lesequellen tragen diesen Status.
+- `probable` kennzeichnet 29 plausible Zuordnungen mit offenen Praxisfragen. Bei 18 weiteren aktiven Quellen ist die Bedeutung oder die installierte Variante noch offen (`unknown`).
 - `excluded` kennzeichnet ausgeschlossene oder entfernte Quellen. Eine Lesebestätigung gibt keine Schreibrechte. Nur die in der [Architektur](architektur.md) aufgeführten Holding-Register haben Bedienelemente.
 
 ## VVM S320
@@ -23,7 +23,6 @@ Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F205
 | I1018 | Frostschutz Status | u16. 0 = Inaktiv, 1 = Aktiv. [Registerliste, S. 17](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=17) |
 | I1017 | BT2 Vorlauftemperatur Heizkreis Soll in °C, s16 ÷ 10 | Berechneter Vorlauf von Klimatisierungssystem 1. I5 zeigt den Istwert. |
 | I5 − I7 | BT2/BT3 Spreizung | Vorlauf minus Rücklauf in °C mit Vorzeichen und einer Nachkommastelle. Beide Messwerte müssen gültig sein. |
-| I2128 | GP6 Pumpenstatus (Rohwert) | Auf dieser Anlage nicht verfügbar. [NIBE V1.1, S. 34](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=34) nennt einen VVM-Status, ohne bestätigte Codierung. Aus einer fehlenden Antwort lässt sich kein „Aus“ ableiten. |
 | I1102 | GP1 Umwälzpumpe Drehzahl in %, u8 | Heizungsumwälzpumpe am Hauptgerät. Auch [I1636](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10) ist GP1 zugeordnet. Der beobachtete Wert 30 % ist ein Vergleichswert. |
 | H11 | Gradminuten, s32 ÷ 10 | Unter Sensoren. Bei niedrigerem Wort zuerst waren −105,2 GM bestätigt. |
 | I1078 | Mehr Brauchwasser Status, u8 | 0 = Aus, 1 = Ein. H225 ist die Restdauer und H697 der Taster. |
@@ -35,7 +34,7 @@ Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F205
 | H62, H63, H64 | BW Hoch, Normal und Niedrig Stopptemperatur | s16 ÷ 10 °C, bestätigte Eingabefelder in ganzen Grad mit Rücklesen. |
 | H140, H141 | NAT / Norm Außentemperatur und NAT / Delta T | Einstellbar in 0,1 °C. H140 von −40,0 bis +20,0 °C. H141 von 1,0 bis 25,0 °C. Beide s16 ÷ 10. Das gleich nummerierte I141 bleibt unabhängig. |
 | H202, H206 | Raumthermostat für Klimatisierungssystem 1 | H202 aktiviert den Raumeinfluss mit 1, Auto setzt 0. „Raumeinfluss aktiv“ zeigt H202 als bestätigten Sensor mit 0 = nein und 1 = ja. „Raumtemperatur Soll“ zeigt H206 in beiden Modi an. Einstellbar bei aktivem Raumeinfluss von 16,0 bis 25,0 °C (s16 ÷ 10). |
-| H210 | Raumeinfluss Faktor | u8 ÷ 10. Als Diagnosesensor und Attribut ablesen, insbesondere bei ausbleibender Raumwirkung. |
+| H210 | Raumeinfluss Faktor | Konfiguration, 0,0 bis 6,0 in 0,1-Schritten. u8 ÷ 10, einheitenlos. Beispiel 2,5 entspricht Rohwert 25. Rücklesen nach dem Schreiben. |
 | H181, H237, H2743 | Heizfreigabe und Betriebsarten | Ausschließlich Attribute zur Prüfung der manuellen Betriebsart. Keine Umschaltung und kein Schreibzugriff. |
 | H56 | Warmwasserkomfort | Sensor, Auswahl und Boiler verwenden 0 = Niedrig, 1 = Mittel, 2 = Hoch, 4 = Smart Control. |
 | H225 | Mehr Brauchwasser Restdauer | Bestätigter Sensor. Verbleibende Minuten oder „Inaktiv“ bei 0 bzw. leerem Wert. Ein Lesefehler ergibt „Nicht verfügbar“. |
@@ -50,9 +49,9 @@ NIBE dokumentiert BF1, GP1, Zusatzheizungsstufen und die Energiequellen in der [
 
 Die sechs geprüften Felder lesen Zehntelgrad und akzeptieren neue Werte von 5 bis 70 °C in Schritten zu 1 °C. Je Stufe gilt Start < Stopp. Für Start und Stopp gilt Niedrig < Normal < Hoch. Der normale Stopp muss mehr als 1 °C über dem niedrigen Stopp liegen. Bei 42 °C sind damit mindestens 44 °C wählbar. Bei einem hohen Stopp von 48 °C liegt die niedrige Grenze höchstens bei 47 °C. Der Normalwert kann sie weiter senken. H61 bleibt unberührt.
 
-### GP6 auf der VVM S320
+### Entfernter GP6-Status auf der VVM S320
 
-NIBE beschreibt GP6 als [zweite Heizungsumwälzpumpe](https://assetstore.nibe.se/hcms/v2.3/entity/document/875886/storage/ODc1ODg2LzAvbWFzdGVy#page=12) und führt ihren Status in den [Betriebsinformationen](https://www.nibe.eu/webdav/files/myuplink_changelog/nibe-n.pdf#page=67). I2128 fehlt im Anlagenexport und liefert hier keinen Messwert. Die [Einstellungen H1553 und H1554](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=53) betreffen Automatik und Drehzahlbegrenzung. [H2674](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=72) gehört zum Zubehör SAM. Diese Quellen und die GP1-Werte I1102 und I1636 belegen keinen aktuellen GP6-Betrieb. H2128 ist eine Zoneneinstellung. Es gibt keinen gesicherten Ersatz für den Status.
+NIBE beschreibt GP6 als [zweite Heizungsumwälzpumpe](https://assetstore.nibe.se/hcms/v2.3/entity/document/875886/storage/ODc1ODg2LzAvbWFzdGVy#page=12) und führt ihren Status in den [Betriebsinformationen](https://www.nibe.eu/webdav/files/myuplink_changelog/nibe-n.pdf#page=67). I2128 fehlt im Anlagenexport und liefert hier keinen Messwert. Die Integration liest I2128 nicht mehr. Die Matrix erhält den Eintrag als ausgeschlossene Quelle. Die [Einstellungen H1553 und H1554](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=53) betreffen Automatik und Drehzahlbegrenzung. [H2674](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=72) gehört zum Zubehör SAM. Diese Quellen und die GP1-Werte I1102 und I1636 belegen keinen aktuellen GP6-Betrieb. H2128 ist eine Zoneneinstellung. Es gibt keinen gesicherten Ersatz für den Status.
 
 ### Raumeinfluss und NAT
 
@@ -74,7 +73,7 @@ Der Export führt I364 als S135-BT77 mit s16 ÷ 10 °C. Auch die [NIBE-Registerl
 
 | Register | Anzeige | Einordnung |
 | --- | --- | --- |
-| I1452, I1453 | Gerätetyp und Verdichtergröße EB101 | [NIBE V1.1, S. 24](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=24) führt zwei u8-Kennungen. I1452 bleibt intern. 21 ergänzt laut Betreiber „Luft-Wasser-Wärmepumpe“. I1453 bleibt als Diagnose sichtbar. 6 ergibt F2050-6, 10 ergibt F2050-10. Die 6 ist am Gerät bestätigt, die 10 bisher simuliert. |
+| I1452, I1453 | Gerätetyp und Verdichtergröße EB101 | [NIBE V1.1, S. 24](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=24) führt zwei u8-Kennungen. I1452 bleibt intern. 21 ergänzt laut Betreiber „Luft-Wasser-Wärmepumpe“. I1453 zeigt in der Diagnose „Verdichterleistung thermisch“ mit 6 kW für F2050-6 bzw. 10 kW für F2050-10. Die Nennleistung ist eine Modellangabe. I1806 liefert die aktuelle thermische Leistung. Die 6 ist am Gerät bestätigt, die 10 bisher simuliert. |
 | I550, I1801 | BP8 Taupunkttemperatur und BP4 Kondensatordruck | Als reguläre Sensoren bestätigt |
 | I1478–1480, I1622 | BT12 Kondensator Vorlauf, BT14 Heißgastemperatur, BT15 Flüssigkeitsleitung und BT16 Verdampfertemperatur | Temperaturen in °C |
 | I1803, I1854 | Verdichter Frequenz aktuell und Verdichter Frequenz angefordert | I1803 s16 ÷ 10 Hz. I1854 u8 in Hz, bestätigt. |

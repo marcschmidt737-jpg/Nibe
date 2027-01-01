@@ -61,8 +61,10 @@ DEVICE_NAMES = {
     DeviceKey.ERS: "NIBE ERS10-400",
 }
 
+F2050_CAPACITY_KW = {6: 6, 10: 10}
+
 DEVICE_MODELS = {
-    DeviceKey.VVM: "VVM S320",
+    DeviceKey.VVM: "VVM S320, Inneneinheit Hydraulikmodul",
     DeviceKey.F2050: "F2050",
-    DeviceKey.ERS: "ERS10-400",
+    DeviceKey.ERS: "ERS10-400, Kontrollierte Wohnraumlüftung",
 }

@@ -100,16 +100,14 @@ DHW_TEMPERATURES = tuple(
 
 REGISTERS: tuple[RegisterSpec, ...] = (
     *DHW_TEMPERATURES,
-    _input("gp6_status", 2128, "VvmGP6Status", "GP6 Pumpenstatus (Rohwert)", DeviceKey.VVM, "u8",
-           state_class=None, diagnostic=True, invalid_raw_values=(255,),
-           note="NIBE S-Series V1.1 lists a status. Unavailable on the tested VVM S320. No alternative status source confirmed."),
     _input("eb101_type", 1452, "Wärmepumpentyp (EB101)", "Wärmepumpentyp (EB101) Rohwert",
            DeviceKey.F2050, "u8", state_class=None, verification="confirmed",
            note="Code 21 observed on the installed air-to-water unit. Device information only.",
            invalid_raw_values=(255,)),
-    _input("eb101_size", 1453, "Verdichtergröße (EB101)", "Verdichtergröße (EB101) Rohwert",
-           DeviceKey.F2050, "u8", state_class=None, diagnostic=True, verification="confirmed",
-           note="Code 6 confirmed on the F2050-6. Variant 10 still needs a field check.",
+    _input("eb101_size", 1453, "Verdichtergröße (EB101)", "Verdichterleistung thermisch",
+           DeviceKey.F2050, "u8", unit="kW", device_class="power", state_class=None,
+           diagnostic=True, verification="confirmed",
+           note="Rated thermal capacity by variant. Code 6 confirmed, 10 awaiting field check.",
            invalid_raw_values=(255,)),
     # VVM S320 and shared controller values.
     _input("bt1_outdoor", 1, "Aktuelle Außenlufttemperatur (BT1)", "BT1 Außentemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature", invalid_raw_values=(-32768, 32767)),
@@ -141,7 +139,10 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     # Room influence for climate system 1. Manual heating is observation only.
     _holding("room_influence", 202, "Raumfühler Klimatisierungssystem 1 verwenden", "Raumeinfluss aktiv", DeviceKey.VVM, "u8", device_class="enum", state_class=None, verification="confirmed", invalid_raw_values=(255,)),
     _holding("room_target", 206, "Raumfühler Sollwert Klimatisierungssystem 1", "Raumtemperatur Soll", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
-    _holding("room_factor", 210, "Raumfühler Faktor Klimatisierungssystem 1", "Raumeinfluss Faktor", DeviceKey.VVM, "u8", 10, diagnostic=True, verification="probable", invalid_raw_values=(255,)),
+    _holding("room_factor", 210, "Raumfühler Faktor Klimatisierungssystem 1", "Raumeinfluss Faktor",
+             DeviceKey.VVM, "u8", 10, state_class=None, verification="probable",
+             note="Climate system 1, factor 0.0–6.0 in steps of 0.1. Verify changes at the controller.",
+             invalid_raw_values=tuple(range(61, 256))),
     _holding("manual_heating_allowed", 181, "Heizung zulassen", "Heizfreigabe manuell", DeviceKey.VVM, "u8", state_class=None, invalid_raw_values=(255,)),
     _holding("operating_mode_external", 237, "Betriebsmodus", "Betriebsmodus extern", DeviceKey.VVM, "u8", state_class=None, invalid_raw_values=(255,)),
     _holding("operating_mode", 2743, "Betriebsmodus", "Betriebsmodus", DeviceKey.VVM, "u8", state_class=None, invalid_raw_values=(255,)),
@@ -220,6 +221,7 @@ REGISTERS_BY_KEY = {spec.key: spec for spec in REGISTERS}
 NUMBER_KEYS = (
     *(spec.key for spec in DHW_TEMPERATURES),
     "room_target",
+    "room_factor",
     "ers_bypass_temperature",
     "filter_change_interval",
     "heating_curve",

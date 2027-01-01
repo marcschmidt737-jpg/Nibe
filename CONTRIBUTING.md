@@ -11,6 +11,6 @@ only the public repository URL. Please do not publish a list of testers.
 
 ## Version policy
 
-During testing, increment only the patch number in `0.9.x` (0.9.1, 0.9.2, …).
-Reserve the 1.0.0 series for the owner's explicit release-candidate decision.
-Use `1.0.0-rc.1` for the first candidate and `1.0.0` for the stable release.
+The owner has moved all three modules into the release candidate phase.
+The first candidate is `1.0.0-rc.1`. Increment the candidate number for further
+test builds. Reserve `1.0.0` for the stable release.

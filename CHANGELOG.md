@@ -235,6 +235,26 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 - „Raumeinfluss aktiv“ erscheint unter den regulären Sensoren. Die Werte lauten „nein“ und „ja“. Der Faktor bleibt in der Diagnose. Die Umschaltung erfolgt weiterhin über den Thermostat.
 - I2128 bleibt auf dieser Anlage ohne Messwert. Die erneute Prüfung hat keinen weiteren belegten GP6-Status für die VVM ergeben. Die [Registerübersicht](registeruebersicht.md) grenzt die übrigen GP6-Einträge ab.
 
+## v1.0.0-rc.1 — Erster Release Candidate für alle drei Geräte
+
+Die F2050 und die VVM S320 erreichen wie die ERS10-400 den RC-Status. Die stabile Version 1.0.0 bleibt einer gesonderten Freigabe vorbehalten. Die bisherigen Testbedingungen gelten weiter.
+
+### Geräteinformationen
+
+- Alle drei Geräte zeigen „Nibe Energy Systems“ als Hersteller. Gerätenamen und bestehende Gerätekennungen bleiben unverändert.
+- Beim Neuladen ergänzt die Integration den Modelltext der ERS10-400 um „Kontrollierte Wohnraumlüftung“ und den der VVM S320 um „Inneneinheit Hydraulikmodul“.
+
+### F2050
+
+- Aus „Verdichtergröße (EB101) Rohwert“ wird „Verdichterleistung thermisch“. Die Diagnose zeigt für die F2050-6 die Nennleistung 6 kW. Für die F2050-10 sind 10 kW hinterlegt. Bei unbekannten Größen bleibt die Leistung unbekannt. „Aktuelle thermische Leistung“ bleibt der separate Live-Messwert.
+- Die Praxisprüfung der Abtaudetails bleibt offen.
+
+### VVM S320
+
+- „Raumeinfluss Faktor“ wechselt von der Diagnose in die Konfiguration. Die Zahleneingabe zeigt H210 mit einer Nachkommastelle und akzeptiert 0,0 bis 6,0 in Schritten von 0,1. Die Integration liest den Wert nach dem Schreiben zurück. Die Einstellung ändert weder den Thermostatmodus noch die Solltemperatur.
+- Bestehende Dashboards und Automationen für den bisherigen H210-Sensor müssen auf die neue Zahleneingabe umgestellt werden.
+- Der nicht verfügbare GP6-Pumpenstatus entfällt. I2128 wird nicht mehr abgefragt und der bisherige Sensor wird beim Laden entfernt.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.

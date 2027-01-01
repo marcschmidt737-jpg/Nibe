@@ -166,7 +166,7 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
         for value in (4.9, 30.1, 20.05):
             with self.assertRaises(HomeAssistantError):
                 await thermostat.async_set_temperature(temperature=value, hvac_mode=HVACMode.HEAT)
-        for address, raw in ((181, 0), (237, 1), (2743, 1), (210, 10), (206, 301), (202, 2)):
+        for address, raw in ((181, 0), (237, 1), (2743, 1), (210, 61), (206, 301), (202, 2)):
             with self.assertRaises(HomeAssistantError):
                 await self.coordinator.async_write_control_register(address, raw)
         self.unit.write_register.assert_not_awaited()
@@ -252,6 +252,41 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
                 await self.coordinator.async_write_control_register(64, 420)
         self.unit.write_register.assert_not_awaited()
 
+    async def test_room_factor_configuration_and_readback(self):
+        self.assertIn("room_factor", NUMBER_KEYS)
+        field = NibeRegisterNumber(self.coordinator, REGISTERS_BY_KEY["room_factor"])
+        self.assertEqual((field.native_min_value, field.native_max_value), (0, 6))
+        self.assertEqual(field._attr_native_step, 0.1)
+        self.assertEqual(field._attr_suggested_display_precision, 1)
+        self.assertEqual(field._attr_entity_category, "config")
+        for raw in (0, 15, 20, 37, 60):
+            self.coordinator.data = snapshot(room_factor=raw, room_influence=0)
+            self.assertEqual(field.native_value, raw / 10)
+            self.assertTrue(field.editable)
+            self.unit.reset_mock()
+            self.unit.read_holding_registers.return_value = [raw]
+            await field.async_set_native_value(raw / 10)
+            self.assertEqual(self.unit.mock_calls, [
+                call.write_register(210, raw), call.read_holding_registers(210, 1)
+            ])
+        self.unit.reset_mock()
+        for value in (-0.1, 6.1, 1.05, True, float("nan")):
+            with self.assertRaises(HomeAssistantError):
+                await field.async_set_native_value(value)
+        self.unit.write_register.assert_not_awaited()
+        self.unit.read_holding_registers.return_value = [15]
+        with self.assertRaises(HomeAssistantError):
+            await field.async_set_native_value(2.1)
+        self.unit.write_register.assert_awaited_once_with(210, 21)
+
+    def test_compressor_size_is_rated_thermal_capacity(self):
+        capacity = NibeRegisterSensor(self.coordinator, REGISTERS_BY_KEY["eb101_size"])
+        self.assertEqual(capacity._attr_name, "Verdichterleistung thermisch")
+        self.assertEqual(capacity._attr_native_unit_of_measurement, "kW")
+        for code, expected in ((6, 6), (10, 10), (0, None), (21, None), (255, None)):
+            self.coordinator.data = snapshot(eb101_size=code)
+            self.assertEqual(capacity.native_value, expected)
+
     async def test_device_variants_and_diagnostic_visibility(self):
         for size, kind, expected in (
             (6, 21, "F2050-6, Luft-Wasser-Wärmepumpe"),
@@ -267,30 +302,46 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
                 await sensor.async_setup_entry(None, entry, entities.extend)
                 keys = {e.spec.key for e in entities if hasattr(e, "spec")}
                 self.assertNotIn("eb101_type", keys)
+                self.assertNotIn("room_factor", keys)
+                self.assertNotIn("gp6_status", REGISTERS_BY_KEY)
                 self.assertIn("room_influence", keys)
                 self.assertEqual("eb101_size" in keys, show)
                 self.assertEqual("defrost_raw" in keys, show)
+                models = {
+                    DeviceKey.VVM: ("NIBE VVM S320", "VVM S320, Inneneinheit Hydraulikmodul"),
+                    DeviceKey.ERS: ("NIBE ERS10-400", "ERS10-400, Kontrollierte Wohnraumlüftung"),
+                    DeviceKey.F2050: ("NIBE F2050", expected),
+                }
+                seen = set()
                 for entity in entities:
                     info = entity._attr_device_info
-                    if ("nibe", f"test_{DeviceKey.F2050.value}") in info["identifiers"]:
-                        self.assertEqual(info["name"], "NIBE F2050")
-                        self.assertEqual(info["model"], expected)
-                        self.assertEqual(info["manufacturer"], "NIBE Energy Systems")
+                    self.assertEqual(info["manufacturer"], "Nibe Energy Systems")
+                    for device, labels in models.items():
+                        if ("nibe", f"test_{device.value}") in info["identifiers"]:
+                            self.assertEqual((info["name"], info["model"]), labels)
+                            seen.add(device)
+                self.assertEqual(seen, set(models))
         self.coordinator.data = snapshot()
         self.assertEqual(NibeCurrentCopSensor(self.coordinator)._attr_device_info["model"], "F2050")
 
-    def test_retire_type_sensor_only_for_this_entry(self):
+    def test_retire_obsolete_sensors_only_for_this_entry(self):
         registry = Mock()
         entries = [
             SimpleNamespace(platform="nibe", entity_id="sensor." + key, unique_id=key)
             for key in ("test_input_1452_eb101_type", "test_input_1453_eb101_size",
+                        "test_input_2128_gp6_status", "test_holding_210_room_factor",
                         "other_input_1452_eb101_type", "test_holding_202_room_influence")
         ]
+        entries.append(SimpleNamespace(platform="nibe", entity_id="number.room_factor",
+                                       unique_id="test_holding_210_room_factor"))
         with patch("custom_components.nibe.er") as er:
             er.async_get.return_value = registry
             er.async_entries_for_config_entry.return_value = entries
             _remove_retired_entities(Mock(), self.coordinator.entry)
-        registry.async_remove.assert_called_once_with("sensor.test_input_1452_eb101_type")
+        self.assertEqual(registry.async_remove.call_args_list, [
+            call("sensor.test_input_1452_eb101_type"), call("sensor.test_input_2128_gp6_status"),
+            call("sensor.test_holding_210_room_factor"),
+        ])
 
     def test_defrost_binary_verification_separate_from_details(self):
         self.coordinator.data = snapshot(defrost_raw=2)
@@ -337,7 +388,7 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
             ("alarm_number", 0, "nein"), ("alarm_number", 221, "Niederdruckalarm (221)"),
             ("alarm_number", 303, "Alarm (303)"), ("room_influence", 1, "ja"),
             ("room_influence", 0, "nein"), ("room_influence", 2, None),
-            ("room_factor", 15, 1.5), ("defrost_raw", 0, "Inaktiv"),
+            ("defrost_raw", 0, "Inaktiv"),
             ("defrost_raw", 1, "Aktive Abtauung"), ("defrost_raw", 2, "Passive Abtauung"),
             ("defrost_raw", 3, None),
             ("hot_water_mode", 4, "Smart Control"), ("hot_water_mode", 3, None),

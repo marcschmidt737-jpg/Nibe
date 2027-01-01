@@ -69,6 +69,7 @@ def _remove_retired_entities(hass: HomeAssistant, entry: NibeConfigEntry) -> Non
         ("sensor", "electrical_energy_since_setup"),
         ("sensor", "thermal_energy_since_setup"),
         ("sensor", "input_2166_electrical_power_official"),
+        ("sensor", "input_2128_gp6_status"),
         ("sensor", "input_72_additional_heat_temperature_bt63"),
         ("sensor", "input_1029_additional_heat_steps"),
         ("sensor", "input_2299_energy_heat_additional_last_hour"),
