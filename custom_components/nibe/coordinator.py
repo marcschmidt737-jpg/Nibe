@@ -36,12 +36,20 @@ from .modbus import (
     decode_words,
     read_block,
 )
-from .registers import CURVE_LIMITS, CURVE_POINTS, DHW_TEMPERATURES, REGISTERS, RegisterSpec
+from .registers import (
+    CURVE_LIMITS, CURVE_POINTS, DHW_TEMPERATURES, REGISTERS, REGISTERS_BY_KEY, RegisterSpec,
+)
 
 LOGGER = logging.getLogger(__name__)
 # H206 is an input command. Read it only to verify an explicit write.
 POLL_REGISTERS = tuple(spec for spec in REGISTERS if spec.key != "room_target")
-READ_PLAN = build_read_plan(POLL_REGISTERS) + build_read_plan(CURVE_LIMITS)
+# Keep a missing I1493 from taking out the I1489/I1491 lifetime counters.
+DHW_RUNTIME = REGISTERS_BY_KEY["compressor_runtime_dhw"]
+READ_PLAN = (
+    build_read_plan(tuple(s for s in POLL_REGISTERS if s != DHW_RUNTIME))
+    + build_read_plan((DHW_RUNTIME,))
+    + build_read_plan(CURVE_LIMITS)
+)
 AUTO_ROOM_TARGET_C = 20
 CUSTOM_CURVE_PLAN = build_read_plan(CURVE_POINTS)
 ALARM_RESET_REGISTER = 22
@@ -411,18 +419,37 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
         await self.async_request_refresh()
 
     async def _async_write_room_control(self, address: int, value: int) -> None:
-        """Serialize target changes and Heat → Auto under the same lock."""
+        """Serialize target changes and both thermostat transitions."""
         influence = CONTROL_REGISTERS[202]
         target = CONTROL_REGISTERS[206]
-        if address == 202 and value == 1:
-            await self._async_write_and_verify(influence, 1)
-            return
         try:
             mode = tuple(await self.unit.read_holding_registers(202, 1))
         except (ModbusError, OSError, TimeoutError) as err:
             raise HomeAssistantError("Raumeinfluss konnte nicht geprüft werden.") from err
-        if mode == (0,) and address == 202:
-            # Already in Auto, including a change made at the controller.
+        if address == 202 and mode == (value,):
+            # Already in the requested mode. Preserve any manual setpoint.
+            return
+        if address == 202 and value == 1:
+            if mode != (0,):
+                raise HomeAssistantError("Raumeinfluss ist nicht eindeutig. Heizen nicht aktiviert.")
+            bt50 = REGISTERS_BY_KEY["room_sensor_1_1"]
+            try:
+                words = await self.unit.read_input_registers(bt50.address, bt50.width)
+                raw_bt50, temperature = decode_words(bt50, tuple(words))
+            except (ModbusError, OSError, TimeoutError, RegisterDecodeError) as err:
+                raise HomeAssistantError("BT50 konnte nicht gelesen werden.") from err
+            if raw_bt50 in bt50.invalid_raw_values or not 16 <= temperature <= 25:
+                raise HomeAssistantError("BT50 muss zum Start der Raumregelung 16 bis 25 °C liefern.")
+            raw = setting_raw_value(target, temperature)
+            self.last_room_target = None
+            await self._async_write_and_verify(influence, 1)
+            try:
+                await self._async_write_and_verify(target, raw)
+            except HomeAssistantError as err:
+                raise HomeAssistantError(
+                    "Raumeinfluss aktiv, BT50-Sollwert unbestätigt. Bitte am Regler prüfen."
+                ) from err
+            self.last_room_target = raw / target.divisor
             return
         if mode != (1,):
             raise HomeAssistantError("Raumtemperatur Soll benötigt aktiven Raumeinfluss.")

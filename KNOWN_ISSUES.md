@@ -1,8 +1,8 @@
-# Prüfplan und bekannte Einschränkungen für v1.0.0-rc.2
+# Prüfplan und bekannte Einschränkungen für v1.0.0-rc.3
 
-Eine abgehakte Prüfung bezieht sich auf die bisher gemeldeten Beobachtungen an der Kombination VVM S320, F2050 und ERS10-400. Alle drei Module haben RC-Status. Die ERS10-400 befindet sich bereits in der Nutzungsphase. Der zweite Release Candidate ist öffentlich zum privaten, nichtkommerziellen Testen freigegeben und gilt weiterhin als instabil. Es gelten die [Testbedingungen](LICENSE). Neu geänderte Softwarefunktionen sind bis zur Rückmeldung vom Gerät nur simuliert geprüft. Ein erfolgreicher Modbus-Rücklesevorgang allein belegt noch keine Wirkung an der Anlage.
+Eine abgehakte Prüfung bezieht sich auf die bisher gemeldeten Beobachtungen an der Kombination VVM S320, F2050 und ERS10-400. Alle drei Module haben RC-Status. Die ERS10-400 befindet sich bereits in der Nutzungsphase. Der dritte Release Candidate ist öffentlich zum privaten, nichtkommerziellen Testen freigegeben und gilt weiterhin als instabil. Es gelten die [Testbedingungen](LICENSE). Neu geänderte Softwarefunktionen sind bis zur Rückmeldung vom Gerät nur simuliert geprüft. Ein erfolgreicher Modbus-Rücklesevorgang allein belegt noch keine Wirkung an der Anlage.
 
-## Rückmeldungen und offene Prüfungen für v1.0.0-rc.2
+## Rückmeldungen und offene Prüfungen für v1.0.0-rc.3
 
 - [x] **KI-34 · Alarm** – I1975 und die Werte 0 (nein) und 221 (Niederdruckalarm) sind bestätigt. Weitere Codes mit Uhrzeit und Reglertext dokumentieren. Unbekannte Nummern bleiben sichtbar.
 - [x] **KI-35 · Quelle der Bypasstemperatur** – H1044 ist als Einstellwert bestätigt.
@@ -12,16 +12,16 @@ Eine abgehakte Prüfung bezieht sich auf die bisher gemeldeten Beobachtungen an 
 - [ ] **KI-45 · Spreizung** – I5 minus I7 mit der Anzeige „BT2/BT3 Spreizung“ vergleichen.
 - [x] **KI-39 · Gerätekennung** – Der Betreiber hat I1453 = 6 für die F2050-6 bestätigt und I1452 = 21 der Geräteart Luft-Wasser-Wärmepumpe zugeordnet.
 - **KI-40 · ERS-Leistung zurückgestellt** – Kein belegtes elektrisches Leistungsregister. Der externe Zigbee-Zähler bleibt die Referenz. Für die Nutzungsphase ist keine Erweiterung geplant.
-- [ ] **KI-41 · Abtauung Detail** – Bei natürlich auftretender Abtauung I1805 und die Anzeige am Regler zeitgleich vergleichen. [NIBE, Seite 10](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10) dokumentiert 0 inaktiv, 1 aktiv und 2 passiv. Die Detailzustände sind noch nicht am Gerät bestätigt. Der Binärsensor ist verifiziert.
+- [x] **KI-41 · Abtauung Detail** – Die Zustände 0 inaktiv, 1 aktive Abtauung und 2 passive Abtauung sind im Livetest verifiziert. Die Anzeige steht unter Sensoren.
 - [ ] **KI-42 · Ganze Grad** – Beim nächsten regulären Ändern der Brauchwassertemperaturen 1-°C-Schritte und Rücklesen prüfen. Bei 42 °C Stopp Niedrig ergibt sich mindestens 44 °C Stopp Normal. Bestehende Zehntelgrade müssen vor der ersten Änderung erhalten bleiben.
-- [ ] **KI-43 · HA-Geräteinformationen** – Nach dem Neuladen die bisherigen Gerätenamen und den Hersteller „Nibe Energy Systems“ prüfen. Im Modelltext der VVM steht „Inneneinheit Hydraulikmodul“, bei der ERS „Kontrollierte Wohnraumlüftung“ und bei der F2050 „F2050-6, Luft-Wasser-Wärmepumpe“. „Verdichterleistung thermisch“ sollte hier 6 kW anzeigen. Die Variante mit 10 kW ist bisher simuliert geprüft.
+- [ ] **KI-43 · HA-Geräteinformationen** – Nach dem Neuladen die bisherigen Gerätenamen und den Hersteller „Nibe Energy Systems“ prüfen. Im Modelltext der VVM steht „Inneneinheit Hydraulikmodul“, bei der ERS „Kontrollierte Wohnraumlüftung“ und bei der F2050 „F2050-6, Luft-Wasser-Wärmepumpe“. „Verdichterleistung Werksangabe“ sollte hier 6 kW anzeigen. Die Variante mit 10 kW ist bisher simuliert geprüft.
 
 ## Zuerst nach dem Update
 
-- [ ] **KI-19 · Update** – Version 1.0.0-rc.2 prüfen. Bei Nutzung der optionalen Raumtemperaturkarte die JavaScript-Datei aktualisieren. Verweise auf den bisherigen Diagnosesensor H210 auf die Zahleneingabe umstellen. Der GP6-Sensor I2128 sollte fehlen. Eigene Gerätenamen und Historien der unveränderten Entitäten sollen erhalten bleiben.
-- [ ] **KI-21 · Sichtbarkeit** – „Raumeinfluss aktiv“ bleibt unter Sensoren und „Raumeinfluss Faktor“ unter Konfiguration sichtbar, auch bei abgeschalteter Diagnose. Bei aktiver Diagnose erscheinen „Verdichterleistung thermisch“ und „Abtauung Detail“.
+- [ ] **KI-19 · Update** – Version 1.0.0-rc.3 prüfen. Bei Nutzung der optionalen Raumtemperaturkarte die JavaScript-Datei aktualisieren. Verweise auf den bisherigen Diagnosesensor H210 auf die Zahleneingabe umstellen. Der GP6-Sensor I2128 sollte fehlen. Eigene Gerätenamen und Historien der unveränderten Entitäten sollen erhalten bleiben.
+- [ ] **KI-21 · Sichtbarkeit** – Bei deaktivierter Diagnose müssen „Verdichterleistung Werksangabe“, „Abtauung Detail“ und „Alarm ohne Modulbezug“ unter Sensoren erscheinen. Bei I1976 = 0 muss „nein“ angezeigt werden.
 - [ ] **KI-46 · Raumeinfluss Faktor** – H210 mit dem Regler vergleichen. Bei der nächsten vorgesehenen Anpassung einen zulässigen Wert in 0,1-Schritten setzen und am Gerät gegenprüfen. Die Anzeige soll nach dem nächsten Abruf übereinstimmen. Modus H202 und Sollwert H206 sollen unverändert bleiben.
-- [ ] **KI-08 · Verdichterstatus** – Im Stillstand und im Betrieb `raw_value`, `scaled_value`, `status_register` und `status_text` mit I1803 und dem Regler vergleichen. I141 ist eine Frequenzgrenze. Bei unklarer Codierung sollte I1803 als Quelle erscheinen. Bis zur Klärung keine Regelung darauf stützen.
+- [ ] **KI-08 · Verdichter Status** – Im Stillstand und im Betrieb `raw_value`, `scaled_value`, `status_register` und `status_text` mit I1803 und dem Regler vergleichen. I141 ist eine Frequenzgrenze. Bei unklarer Codierung sollte I1803 als Quelle erscheinen. Bis zur Klärung keine Regelung darauf stützen.
 - [x] **KI-14 · Filterreset** – Die ERS ist für die Nutzungsphase freigegeben. Der allgemeine Reset H22 bleibt auf die alleinige Filtermeldung 222 begrenzt. Vor einer Quittierung weiterhin am Gerät auf weitere Meldungen prüfen.
 - [ ] **KI-22 · Gesamtzähler** – Die vorhandenen kWh-Stände von I3821 und I3823 mit der NIBE-Energieübersicht am selben Zeitpunkt vergleichen. Nach Heiz- und Warmwasserbetrieb erneut ablesen. Die Zuordnung zu den Komponenten, der Start des Erfassungszeitraums und das Verhalten bei einem Firmwarewechsel sind offen. Bei fehlenden Registern die Firmwareversion mit erfassen.
 
@@ -51,7 +51,11 @@ Einstellungen nur einzeln und bei Bedarf verändern. Vorherigen Wert und Zeitpun
 - [ ] **KI-13 · PV-Schalter** – Bei vorhandenem PV-Modul die beiden Einstellungen H1069 und H1070 unabhängig mit dem Regler vergleichen. Die Einstellung und ein tatsächlich vorhandener PV-Überschuss sind verschiedene Zustände.
 - [x] **KI-20 · Raumeinfluss aktiv** – H202 ist als regulärer Sensor bestätigt. 0 bedeutet „nein“, 1 bedeutet „ja“.
 - [ ] **KI-44 · Raumtemperatur Soll** – In Heizen mit gültigem BT50 eine neue Temperatur eingeben. Am Regler die Übernahme prüfen. Die Zahleneingabe soll leer bleiben und das Haussymbol mit Thermometer tragen. Home Assistant kann für das leere Feld „Unbekannt“ und in Auto „Nicht verfügbar“ anzeigen. Die optionale Karte muss die Eingabe nach dem Absenden leeren. Das Thermostat zeigt nur in dieser Sitzung bestätigte Sollwerte. Änderungen direkt am Gerät erscheinen daher nicht automatisch.
-- [ ] **KI-47 · Wechsel auf Auto** – Beim nächsten regulären Wechsel von Heizen auf Auto im HA-Thermostat am Regler zuerst 20 °C und anschließend deaktivierten Raumeinfluss prüfen. Erneutes Auswählen von Auto darf keinen Befehl erzeugen. Falls eine Fehlermeldung erscheint, beide Werte am Gerät kontrollieren.
+- [x] **KI-47 · Wechsel auf Auto** – Das Zurücksetzen auf 20 °C vor dem Abschalten des Raumeinflusses wurde im Betrieb bestätigt.
+- [ ] **KI-49 · Wechsel auf Heizen** – Bei der ersten Umschaltung von Auto auf Heizen den angezeigten Sollwert mit BT50 vergleichen. Der Temperaturregler muss ohne vorherige Zahleneingabe erscheinen. Bei BT50 außerhalb 16–25 °C wird der Wechsel abgebrochen.
+- [ ] **KI-50 · Brauchwasserlaufzeit** – I1493 am Gerät mit der Betriebszeit für Brauchwasser vergleichen. Der Wert sollte bei gleichem Erfassungszeitraum höchstens so groß wie I1491 sein.
+- [ ] **KI-51 · COP und Statistik** – Während des Betriebs numerischen COP und Langzeitstatistik prüfen. Im Stillstand sollte `status_text` auf „inaktiv“ wechseln und keine Nullmessung entstehen.
+- [ ] **KI-52 · Filtertaster** – Bei zwei Nullen müssen das Schloss in der Geräteansicht und die deaktivierte Schaltfläche auf der optionalen Dashboard-Karte erscheinen. Kein Reset ohne isolierte Filtermeldung.
 - [ ] **KI-48 · Öffentlicher Installationstest** – Repository über „Über Link hinzufügen“ im Marketplace öffnen, nach der Veröffentlichung die Vorabversion wählen und die installierte Version nach dem Neustart prüfen. Rückmeldungen mit Geräte- und Firmwareversion bitte ohne persönliche Daten oder Zugangsdaten einreichen.
 - [ ] **KI-30 · Aus bleibt gesperrt** – Bei einer ohnehin vorgesehenen Prüfung der manuellen Betriebsart die Thermostattribute `manual_heating_allowed_h181`, `operating_mode_h237` und `operating_mode_h2743` vor und nach der Änderung am Regler protokollieren. Die Anzeige für Heizfreigabe, Kühlung und Zusatzheizung mit erfassen. Bis zur Auswertung bleiben diese Register rein lesend.
 - [ ] **KI-31 · Boiler** – Die Temperatur muss BT7 entsprechen. Niedrig, Mittel, Hoch und Smart Control im Boiler und im bisherigen Dropdown vergleichen. Eine Umstellung an der Anlage sollte nach dem nächsten Abruf in beiden erscheinen.
@@ -65,7 +69,7 @@ Einstellungen nur einzeln und bei Bedarf verändern. Vorherigen Wert und Zeitpun
 - [x] **Umschaltventil und Unterzähler** – I2196 zeigt 0 als Heizung und 1 als Brauchwasser. I2408 erscheint unter den regulären Sensoren der VVM.
 - [x] **KI-06** – ERS-Temperaturen, Lüfterwerte und Wärmerückgewinnung sind im Betrieb plausibel. Bypass und Nachheizung beeinflussen den Schätzwert.
 - [x] **KI-07** – Der entbehrliche BT63-Temperaturwert I72 wurde entfernt. Der Binärstatus verwendet weiterhin I1029.
-- [x] **Bestätigte Sensoren** – Verdichterstatus Detail, Gradminuten, Taupunkttemperatur, angeforderte Verdichterfrequenz, Abtauung, Kondensatordruck, Verdichterstunden und Starts sind regulär sichtbar. Die Stundenquelle ist bestätigt. Die historische Korrektur bleibt individuell.
+- [x] **Bestätigte Sensoren** – Verdichter Status Detail, Gradminuten, Taupunkttemperatur, angeforderte Verdichterfrequenz, Abtauung, Kondensatordruck, Verdichterstunden und Starts sind regulär sichtbar. Die Stundenquelle ist bestätigt. Die historische Korrektur bleibt individuell.
 - [x] **Frühere Entfernungen** – I301, I302, I551, I1481, I1802 und I1902 sind weiter außer Betrieb.
 
 ## Messprotokoll zum Kopieren

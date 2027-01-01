@@ -272,6 +272,24 @@ Die F2050 und die VVM S320 erreichen wie die ERS10-400 den RC-Status. Die stabil
 
 - Die README enthält einen Marketplace-Direktlink sowie die manuelle Einrichtung über die Repository-URL. Die [Release-Anleitung](docs/RELEASE.md) enthält einen Textvorschlag für das GitHub-Pre-Release.
 
+## v1.0.0-rc.3 — Thermostatstart, Laufzeiten und Statistik
+
+### VVM S320
+
+- Beim Wechsel von Auto auf Heizen übernimmt der Thermostat die aktuelle BT50-Temperatur als Sollwert. So steht der Regler beim ersten Wechsel bereit. Bei fehlender Messung oder außerhalb von 16 bis 25 °C bricht der Wechsel vor dem Schreiben ab. Die bestätigte Rückstellung auf 20 °C bei Heizen → Auto bleibt erhalten.
+- Gradminuten erscheinen ganzzahlig, auch bei negativen Werten kaufmännisch gerundet. Der ungerundete Wert bleibt als Attribut erhalten. „Alarm ohne Modulbezug“ ist ein regulärer Sensor. 0 bedeutet „nein“, andere Codes bleiben als Nummer sichtbar.
+
+### F2050
+
+- „COP aktuell“ erhält die Zustandsklasse `measurement`. Im Stillstand steht „inaktiv“ im Attribut `status_text`. Wer bislang den Zustand auf den Text „inaktiv“ geprüft hat, muss die Automation entsprechend ändern. Die [Statistikprüfung](registeruebersicht.md#zustandsklassen) beschreibt die weiteren Sensoren.
+- „Verdichter Laufzeit gesamt Brauchwasser“ liest die Stunden aus I1493. I1491 heißt „Verdichter Laufzeit gesamt“. Die lokale Korrektur fließt ausschließlich in „Verdichter Laufzeit gesamt korrigiert“ und die darauf beruhende Durchschnittsberechnung ein.
+- „Verdichter Starts“, „Verdichter Status“ und „Verdichter Status Detail“ sind einheitlich benannt. „Abtauung Detail“ und „Verdichterleistung Werksangabe“ sind bestätigt und unter Sensoren sichtbar.
+- Das Energy log umfasst sechs Produktionswerte, zwei Verbrauchswerte sowie Gesamtproduktion und Gesamtverbrauch. Bestehende eindeutige Kennungen bleiben erhalten.
+
+### ERS10-400
+
+- Bei gültigen Alarmdaten ohne Filtermeldung bleibt der Taster verfügbar und zeigt ein Schloss. Ein Tastendruck bei zwei Nullen hat keine Wirkung. Die optionale [Dashboard-Karte](docs/nibe-filter-reset.js) stellt den Taster grau und deaktiviert dar. Die Prüfung vor jedem Reset-Impuls bleibt bestehen.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.

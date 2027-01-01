@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal, ROUND_HALF_UP
+
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -88,7 +90,7 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
         self._attr_native_unit_of_measurement = spec.unit
         if spec.unit == "kWh":
             self._attr_icon = "mdi:flash"
-        elif spec.key == "eb101_size":
+        elif spec.key in {"eb101_size", "degree_minutes", "compressor_runtime", "compressor_runtime_dhw"}:
             self._attr_suggested_display_precision = 0
         elif spec.key == "flow_bf1":
             self._attr_suggested_display_precision = 1
@@ -128,10 +130,15 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
             return None
         if self.spec.key == "eb101_size":
             return F2050_CAPACITY_KW.get(reading.raw_value)
-        if self.spec.key == "alarm_number":
+        if self.spec.key == "degree_minutes":
+            # Decimal halves round away from zero, including negative GM.
+            return int(Decimal(str(reading.value)).to_integral_value(rounding=ROUND_HALF_UP))
+        if self.spec.key in {"alarm_number", "alarm_number_general"}:
             code = int(reading.value)
             if code < 0:
                 return None
+            if self.spec.key == "alarm_number_general":
+                return "nein" if code == 0 else str(code)
             return {0: "nein", 221: "Niederdruckalarm (221)"}.get(code, f"Alarm ({code})")
         if self.spec.key == "f2050_fan_speed_candidate_1968":
             return int(reading.value) * 10
@@ -183,13 +190,14 @@ class NibeCorrectedRuntimeSensor(NibeLocalEntity, SensorEntity):
     """Show corrected hours without changing the device counter."""
 
     _attr_device_class = SensorDeviceClass.DURATION
+    _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = "h"
     _attr_suggested_display_precision = 0
 
     def __init__(self, coordinator: NibeCoordinator) -> None:
         super().__init__(
             coordinator, DeviceKey.F2050, "corrected_runtime",
-            "Verdichterbetriebszeit korrigiert",
+            "Verdichter Laufzeit gesamt korrigiert",
         )
 
     @property
@@ -270,7 +278,7 @@ class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], Sensor
     """Add heating and domestic-hot-water energy from the NIBE energy log."""
 
     _attr_has_entity_name = True
-    _attr_name = "Energy log - Energie gesamt letzte Stunde"
+    _attr_name = "Energy log - Produktion gesamt letzte Stunde"
     _attr_icon = "mdi:flash"
     _attr_native_unit_of_measurement = "kWh"
     _attr_entity_registry_visible_default = True
@@ -341,6 +349,7 @@ class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
 
     _attr_has_entity_name = True
     _attr_name = "COP aktuell"
+    _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = None
     _attr_entity_registry_visible_default = True
 
@@ -375,7 +384,7 @@ class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
         return super().available and electrical is not None and float(electrical.value) >= 0
 
     @property
-    def native_value(self) -> float | str | None:
+    def native_value(self) -> float | None:
         """Calculate thermal output divided by electrical input."""
         readings = self._power_readings
         if readings is None or not self.available:
@@ -384,15 +393,16 @@ class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
         if thermal is None or electrical is None or thermal.value is None or electrical.value is None:
             return None
         if electrical.value == 0:
-            return "inaktiv"
-        return round(float(thermal.value) / float(electrical.value), 2) or "inaktiv"
+            return None
+        return round(float(thermal.value) / float(electrical.value), 2) or None
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
         """Expose the verified calculation and its inputs."""
         cop = self.native_value
         return {
-            "cop_numeric": cop if isinstance(cop, float) else None,
+            "cop_numeric": cop,
+            "status_text": ("aktiv" if cop is not None else "inaktiv") if self.available else None,
             "calculation": "Aktuelle thermische Leistung / Aktuelle elektrische Leistung",
             "source_registers": {"thermal_power": 1806, "electrical_power": 2305},
             "verification_status": "confirmed",

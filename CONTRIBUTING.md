@@ -14,5 +14,5 @@ access is required. This is an unstable release candidate. Follow the
 ## Version policy
 
 The owner has moved all three modules into the release candidate phase.
-The current candidate is `1.0.0-rc.2`. Increment the candidate number for further
+The current candidate is `1.0.0-rc.3`. Increment the candidate number for further
 test builds. Reserve `1.0.0` for the stable release. See the [release checklist](docs/RELEASE.md).

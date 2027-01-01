@@ -35,19 +35,27 @@ class NibeFilterResetButton(NibeLocalEntity, ButtonEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self.coordinator.filter_reset_available
+        """Cleared alarms are a healthy read, not a communication failure."""
+        return super().available and len(self.coordinator.alarm_codes) == 2
+
+    @property
+    def icon(self) -> str:
+        return "mdi:air-filter" if self.coordinator.filter_reset_available else "mdi:lock-outline"
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
         """Make the scope and current guard visible in Home Assistant."""
         return {
             "alarm_registers": self.coordinator.alarm_codes,
+            "reset_allowed": self.coordinator.filter_reset_available,
             "reset_scope": "Allgemeiner Alarmreset H22, nur bei Filtermeldung 222",
             "verification_status": "confirmed",
         }
 
     async def async_press(self) -> None:
         """Request one guarded reset pulse without changing the filter interval."""
+        if self.coordinator.alarm_codes == {"1975": 0, "1976": 0}:
+            return
         await self.coordinator.async_reset_filter_alarm()
 
 

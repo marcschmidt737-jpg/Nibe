@@ -11,6 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.nibe import _remove_retired_entities, sensor
 from custom_components.nibe.binary_sensor import NibeFilterAlarm, NibeStateSensor
+from custom_components.nibe.button import NibeFilterResetButton
 from custom_components.nibe.const import CONF_SHOW_DIAGNOSTICS, DeviceKey
 from custom_components.nibe.climate import NibeRoomThermostat, NibeVentilation
 from custom_components.nibe.coordinator import READ_PLAN, NibeCoordinator, NibeSnapshot
@@ -141,18 +142,45 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(thermostat.hvac_mode, HVACMode.AUTO)
         self.assertEqual(thermostat.native_current_temperature, 21.4)
         self.assertIsNone(thermostat.native_target_temperature)
-        self.unit.read_holding_registers.side_effect = [[1], [1], [215], [1], [200], [0]]
+        self.unit.read_input_registers.return_value = [216]
+        self.unit.read_holding_registers.side_effect = [[0], [1], [216], [1], [215], [1], [200], [0]]
         await thermostat.async_turn_on()
+        self.unit.read_input_registers.assert_awaited_once_with(26, 1)
         self.coordinator.data = snapshot(room_sensor_1_1=214, room_target=210, room_influence=1)
         self.assertEqual(thermostat.hvac_mode, HVACMode.HEAT)
-        self.assertIsNone(thermostat.native_target_temperature)
+        self.assertEqual(thermostat.native_target_temperature, 21.6)
         await thermostat.async_set_temperature(temperature=21.5)
         self.assertEqual(thermostat.native_target_temperature, 21.5)
         await thermostat.async_set_hvac_mode(HVACMode.AUTO)
         self.assertEqual(self.unit.write_register.await_args_list, [
-            call(202, 1), call(206, 215), call(206, 200), call(202, 0),
+            call(202, 1), call(206, 216), call(206, 215), call(206, 200), call(202, 0),
         ])
         self.assertNotIn(HVACMode.OFF, thermostat._attr_hvac_modes)
+
+    async def test_heat_start_checks_live_mode_and_bt50_before_writing(self):
+        thermostat = NibeRoomThermostat(self.coordinator)
+        self.coordinator.data = snapshot(room_sensor_1_1=209, room_influence=0)
+        self.unit.read_holding_registers.return_value = [0]
+        for reply in ([159], [251], [32768], [32767], [], TimeoutError()):
+            self.unit.read_input_registers.side_effect = [reply]
+            with self.assertRaises(HomeAssistantError):
+                await thermostat.async_turn_on()
+        self.unit.read_holding_registers.return_value = [1]
+        self.coordinator.last_room_target = 23.0
+        await thermostat.async_turn_on()
+        self.assertEqual(self.coordinator.last_room_target, 23)
+        self.unit.write_register.assert_not_awaited()
+
+    async def test_heat_start_does_not_report_unconfirmed_target(self):
+        thermostat = NibeRoomThermostat(self.coordinator)
+        self.coordinator.data = snapshot(room_sensor_1_1=209, room_influence=0)
+        self.unit.read_input_registers.return_value = [209]
+        self.unit.read_holding_registers.side_effect = [[0], [1], [230]]
+        with self.assertRaisesRegex(HomeAssistantError, "BT50-Sollwert"):
+            await thermostat.async_turn_on()
+        self.assertIsNone(self.coordinator.last_room_target)
+        self.assertEqual(self.unit.write_register.await_args_list, [call(202, 1), call(206, 209)])
+        self.coordinator.async_request_refresh.assert_awaited_once()
 
     async def test_thermostat_blocks_off_invalid_inputs_and_missing_room_sensor(self):
         thermostat = NibeRoomThermostat(self.coordinator)
@@ -325,7 +353,7 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
 
     def test_compressor_size_is_rated_thermal_capacity(self):
         capacity = NibeRegisterSensor(self.coordinator, REGISTERS_BY_KEY["eb101_size"])
-        self.assertEqual(capacity._attr_name, "Verdichterleistung thermisch")
+        self.assertEqual(capacity._attr_name, "Verdichterleistung Werksangabe")
         self.assertEqual(capacity._attr_native_unit_of_measurement, "kW")
         for code, expected in ((6, 6), (10, 10), (0, None), (21, None), (255, None)):
             self.coordinator.data = snapshot(eb101_size=code)
@@ -349,8 +377,8 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("room_factor", keys)
                 self.assertNotIn("gp6_status", REGISTERS_BY_KEY)
                 self.assertIn("room_influence", keys)
-                self.assertEqual("eb101_size" in keys, show)
-                self.assertEqual("defrost_raw" in keys, show)
+                self.assertTrue({"eb101_size", "defrost_raw", "alarm_number_general",
+                                 "compressor_runtime_dhw"}.issubset(keys))
                 models = {
                     DeviceKey.VVM: ("NIBE VVM S320", "VVM S320, Inneneinheit Hydraulikmodul"),
                     DeviceKey.ERS: ("NIBE ERS10-400", "ERS10-400, Kontrollierte Wohnraumlüftung"),
@@ -387,12 +415,49 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
             call("sensor.test_holding_210_room_factor"),
         ])
 
-    def test_defrost_binary_verification_separate_from_details(self):
+    def test_defrost_binary_and_details_verified(self):
         self.coordinator.data = snapshot(defrost_raw=2)
         binary = NibeStateSensor(self.coordinator, "defrost_raw", (1, 2))
         self.assertTrue(binary.is_on)
         self.assertEqual(binary.extra_state_attributes["verification_status"], "confirmed")
-        self.assertEqual(REGISTERS_BY_KEY["defrost_raw"].verification, "probable")
+        self.assertEqual(REGISTERS_BY_KEY["defrost_raw"].verification, "confirmed")
+
+    async def test_reset_idle_is_healthy_but_inert(self):
+        button = NibeFilterResetButton(self.coordinator)
+        self.assertTrue(button.extra_state_attributes["reset_allowed"])
+        self.coordinator.data = snapshot(alarm_number=0, alarm_number_general=0)
+        self.assertTrue(button.available)
+        self.assertFalse(button.extra_state_attributes["reset_allowed"])
+        await button.async_press()
+        self.assertEqual(self.unit.mock_calls, [])
+        self.coordinator.data = snapshot(alarm_number=222, alarm_number_general=221)
+        self.assertFalse(button.extra_state_attributes["reset_allowed"])
+        with self.assertRaises(HomeAssistantError):
+            await button.async_press()
+        self.coordinator.data = snapshot(alarm_number=0)
+        self.assertFalse(button.available)
+        self.unit.write_register.assert_not_awaited()
+
+    def test_degree_minutes_round_half_away_from_zero(self):
+        spec = REGISTERS_BY_KEY["degree_minutes"]
+        entity = NibeRegisterSensor(self.coordinator, spec)
+        for raw, expected in ((-1054, -105), (-1055, -106), (-5, -1), (5, 1), (1045, 105)):
+            words = (raw & 0xFFFF, (raw >> 16) & 0xFFFF)
+            code, value = decode_words(spec, words)
+            self.coordinator.data = NibeSnapshot(
+                {spec.key: RegisterReading(spec, words, code, value)}, datetime.now(timezone.utc)
+            )
+            self.assertEqual(entity.native_value, expected)
+            self.assertEqual(entity.extra_state_attributes["scaled_value"], raw / 10)
+
+    def test_dhw_hours_are_independent_and_unadjusted(self):
+        spec = REGISTERS_BY_KEY["compressor_runtime_dhw"]
+        self.assertEqual((spec.address, spec.width, spec.unit), (1493, 2, "h"))
+        self.assertTrue(any(b.specs == (spec,) for b in READ_PLAN))
+        self.assertEqual(decode_words(spec, (5, 1)), (65541, 65541))
+        self.assertEqual(spec.state_class, "total_increasing")
+        self.assertEqual(REGISTERS_BY_KEY["compressor_runtime"].state_class, "total_increasing")
+        self.assertEqual(sensor.NibeCorrectedRuntimeSensor._attr_state_class, "total")
 
     async def test_bypass_and_filter_maintenance(self):
         field = NibeRegisterNumber(self.coordinator, REGISTERS_BY_KEY["ers_bypass_temperature"])
@@ -419,16 +484,20 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
     def test_cop_idle_is_distinct_from_missing_power(self):
         sensor = NibeCurrentCopSensor(self.coordinator)
         self.assertFalse(sensor.available)
-        for heat, power, expected in ((4, 1, 4.0), (0, 1, "inaktiv"), (0, 0, "inaktiv")):
+        self.assertEqual(sensor._attr_state_class, "measurement")
+        for heat, power, expected in ((4, 1, 4.0), (0, 1, None), (0, 0, None)):
             self.coordinator.data = NibeSnapshot({
                 key: RegisterReading(REGISTERS_BY_KEY[key], (), None, value)
                 for key, value in (("compressor_power_eb101", heat), ("energy_power_total_now", power))
             }, datetime.now(timezone.utc))
             self.assertTrue(sensor.available)
             self.assertEqual(sensor.native_value, expected)
+            self.assertEqual(sensor.extra_state_attributes["status_text"],
+                             "aktiv" if expected else "inaktiv")
 
     def test_numeric_display_and_sparse_modes(self):
         for key, raw, expected in (
+            ("alarm_number_general", 0, "nein"), ("alarm_number_general", 222, "222"),
             ("alarm_number", 0, "nein"), ("alarm_number", 221, "Niederdruckalarm (221)"),
             ("alarm_number", 303, "Alarm (303)"), ("room_influence", 1, "ja"),
             ("room_influence", 0, "nein"), ("room_influence", 2, None),

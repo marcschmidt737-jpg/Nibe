@@ -99,9 +99,6 @@ class NibeStateSensor(NibeEntity, BinarySensorEntity):
     def extra_state_attributes(self) -> dict[str, object]:
         """Retain binary on/off for automations and expose the operator's wording."""
         attrs = super().extra_state_attributes
-        if self.spec.key == "defrost_raw":
-            attrs["verification_status"] = "confirmed"
-            attrs["verification_note"] = "Binary defrost verified. Detailed modes still under review."
         if self.spec.key == "additional_heat_steps":
             state = self.is_on
             attrs["status_text"] = ("ja" if state else "nein") if state is not None else None
