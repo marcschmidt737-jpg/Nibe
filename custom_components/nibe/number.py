@@ -38,7 +38,7 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
         low, high = CONTROL_WRITE_RANGES[spec.address]
         self._attr_native_min_value = low / spec.divisor
         self._attr_native_max_value = high / spec.divisor
-        self._attr_native_step = 1 / spec.divisor
+        self._attr_native_step = 1 if spec.address in DHW_ADDRESSES else 1 / spec.divisor
         self._attr_suggested_display_precision = 1 if spec.divisor == 10 else 0
         self._attr_native_unit_of_measurement = spec.unit
         if spec.key == "heating_curve":

@@ -9,24 +9,20 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
     CONF_SHOW_DIAGNOSTICS,
-    DEVICE_MODELS,
-    DEVICE_NAMES,
-    DOMAIN,
     HOT_WATER_MODES,
     VENTILATION_MODES,
     DeviceKey,
 )
 from .coordinator import NibeCoordinator
-from .entity import NibeEntity, NibeLocalEntity
+from .entity import NibeEntity, NibeLocalEntity, nibe_device_info
 from .modbus import RegisterReading
-from .registers import CONTROL_ONLY_KEYS, NUMBER_KEYS, REGISTERS, RegisterSpec
+from .registers import CONTROL_ONLY_KEYS, DEVICE_INFO_ONLY_KEYS, NUMBER_KEYS, REGISTERS, RegisterSpec
 
 DEVICE_CLASSES = {
     "temperature": SensorDeviceClass.TEMPERATURE,
@@ -39,7 +35,7 @@ DEVICE_CLASSES = {
     "enum": SensorDeviceClass.ENUM,
 }
 ENUM_STATES = {
-    "room_influence": {0: "Inaktiv", 1: "Aktiv"},
+    "room_influence": {0: "nein", 1: "ja"},
     "defrost_raw": {0: "Inaktiv", 1: "Aktive Abtauung", 2: "Passive Abtauung"},
     "ventilation_mode": VENTILATION_MODES,
     "hot_water_mode": HOT_WATER_MODES,
@@ -68,6 +64,7 @@ async def async_setup_entry(
         and spec.key not in {"max_compressor_frequency_heating", "extra_dhw_active", "additional_heat_steps"}
         and spec.key not in NUMBER_KEYS
         and spec.key not in CONTROL_ONLY_KEYS
+        and spec.key not in DEVICE_INFO_ONLY_KEYS
     ]
     entities.append(NibeSpreadSensor(coordinator))
     entities.append(NibeThermalEnergyLastHourSensor(coordinator))
@@ -276,12 +273,7 @@ class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], Sensor
     def __init__(self, coordinator: NibeCoordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.entry.entry_id}_thermal_energy_last_hour_total"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{DeviceKey.F2050.value}")},
-            manufacturer="NIBE",
-            model=DEVICE_MODELS[DeviceKey.F2050],
-            name=DEVICE_NAMES[DeviceKey.F2050],
-        )
+        self._attr_device_info = nibe_device_info(coordinator, DeviceKey.F2050)
 
     @property
     def _source_readings(
@@ -350,12 +342,7 @@ class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
     def __init__(self, coordinator: NibeCoordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.entry.entry_id}_current_cop"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{DeviceKey.F2050.value}")},
-            manufacturer="NIBE",
-            model=DEVICE_MODELS[DeviceKey.F2050],
-            name=DEVICE_NAMES[DeviceKey.F2050],
-        )
+        self._attr_device_info = nibe_device_info(coordinator, DeviceKey.F2050)
 
     @property
     def _power_readings(
@@ -430,12 +417,7 @@ class NibeHeatRecoverySensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
     def __init__(self, coordinator: NibeCoordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.entry.entry_id}_ers_heat_recovery_percent"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{DeviceKey.ERS.value}")},
-            manufacturer="NIBE",
-            model=DEVICE_MODELS[DeviceKey.ERS],
-            name=DEVICE_NAMES[DeviceKey.ERS],
-        )
+        self._attr_device_info = nibe_device_info(coordinator, DeviceKey.ERS)
 
     @property
     def _temperatures(self) -> tuple[float, float, float] | None:

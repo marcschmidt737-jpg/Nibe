@@ -12,6 +12,28 @@ from .modbus import RegisterReading
 from .registers import RegisterSpec
 
 
+def nibe_device_info(coordinator: NibeCoordinator, device: DeviceKey) -> DeviceInfo:
+    """Describe the installed variant from the first poll, keeping stable identifiers."""
+    model = DEVICE_MODELS[device]
+    manufacturer = "NIBE"
+    if device == DeviceKey.F2050:
+        manufacturer = "NIBE Energy Systems"
+        if coordinator.last_update_success and coordinator.data is not None:
+            readings = coordinator.data.readings
+            size = readings.get("eb101_size")
+            kind = readings.get("eb101_type")
+            if size and not size.error and size.raw_value in (6, 10):
+                model = f"{model}-{size.raw_value}"
+            if kind and not kind.error and kind.raw_value == 21:
+                model += ", Luft-Wasser-Wärmepumpe"
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{device.value}")},
+        manufacturer=manufacturer,
+        model=model,
+        name=DEVICE_NAMES[device],
+    )
+
+
 class NibeBaseEntity(CoordinatorEntity[NibeCoordinator]):
     """Read values only from a successfully updated controller."""
 
@@ -36,12 +58,7 @@ class NibeLocalEntity(NibeBaseEntity):
         self.device = device
         self._attr_name = name
         self._attr_unique_id = f"{coordinator.entry.entry_id}_{device.value}_{key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{device.value}")},
-            manufacturer="NIBE",
-            model=DEVICE_MODELS[device],
-            name=DEVICE_NAMES[device],
-        )
+        self._attr_device_info = nibe_device_info(coordinator, device)
 
 
 class NibeEntity(NibeBaseEntity):
@@ -55,12 +72,7 @@ class NibeEntity(NibeBaseEntity):
             f"{coordinator.entry.entry_id}_{spec.register_type.value}_"
             f"{spec.address}_{spec.key}"
         )
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{coordinator.entry.entry_id}_{spec.device.value}")},
-            manufacturer="NIBE",
-            model=DEVICE_MODELS[spec.device],
-            name=DEVICE_NAMES[spec.device],
-        )
+        self._attr_device_info = nibe_device_info(coordinator, spec.device)
 
     @property
     def reading(self) -> RegisterReading | None:

@@ -43,7 +43,7 @@ class NibeFilterResetButton(NibeLocalEntity, ButtonEntity):
         return {
             "alarm_registers": self.coordinator.alarm_codes,
             "reset_scope": "Allgemeiner Alarmreset H22, nur bei Filtermeldung 222",
-            "verification_status": "probable",
+            "verification_status": "confirmed",
         }
 
     async def async_press(self) -> None:

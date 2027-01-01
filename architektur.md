@@ -1,10 +1,12 @@
-# Architektur der NIBE-Integration v0.9.1
+# Architektur der NIBE-Integration v0.9.2
 
 ## Verbindung und Geräte
 
 Ein Konfigurationseintrag beschreibt einen NIBE-Regler mit Host, TCP-Port und Unit-ID. Die Kombination aller drei Werte bildet die eindeutige ID. Der Einrichtungsdialog prüft I1 über eine temporäre Modbus-Unit. Die Integration nutzt anschließend die native Verbindung über `async_get_unit`. Home Assistant verwaltet die gemeinsame Verbindung. Das Zielsystem ist Core 2026.12.4. [Home Assistant zur Modbus-Anbindung](https://contributors.home-assistant.io/core/internals/modbus/)
 
 Jeder Eintrag enthält einen Coordinator in `runtime_data`. Die Plattformen teilen sich seine Daten. Die drei logischen Geräte verwenden die Kombination aus Eintrags-ID und Geräteschlüssel. Registerentitäten behalten die Kombination aus Eintrags-ID, Registertyp, Adresse und fachlichem Schlüssel. Dadurch bleiben etwa I141 und H141 getrennt. Für lokale und berechnete Entitäten gibt es eigene stabile IDs. [Home Assistant zu Laufzeitdaten](https://contributors.home-assistant.io/core/quality-scale/runtime-data/)
+
+Beim Einrichten und Neuladen erzeugt `nibe_device_info` die [Geräteinformationen](https://developers.home-assistant.io/docs/device_registry_index/) aus dem ersten Messstand. Die F2050 behält den Namen „NIBE F2050“ und die bestehende Kennung. Der Hersteller lautet „NIBE Energy Systems“. I1453 ergänzt das Modell bei 6 oder 10, I1452 ergänzt bei 21 die Geräteart „Luft-Wasser-Wärmepumpe“. Bei unbekannten oder fehlenden Werten entfällt der jeweilige Zusatz. I1452 bleibt eine interne Datenquelle. Die Bereinigung entfernt nur die bisherige Sensor-ID dieses Eintrags. Alle F2050-Entitäten verwenden dieselbe Zuordnung.
 
 ## Aufbau unter `custom_components/nibe`
 
@@ -49,7 +51,7 @@ VVM und ERS stellen die nachfolgenden Einstellungen unabhängig von der Diagnose
 | --- | --- | --- |
 | VVM S320 | 26 Heizkurve, 30 Heizkurve Offset | 0 bis 15 und −10 bis +10 |
 | VVM S320 | 56 Warmwasserkomfort über Boiler und Auswahl | 0 Niedrig, 1 Mittel, 2 Hoch, 4 Smart Control |
-| VVM S320 | 58–60 Start und 62–64 Stopp für Brauchwasser | 5,0 bis 70,0 °C in Zehntelgrad, abhängig von den Nachbarstufen |
+| VVM S320 | 58–60 Start und 62–64 Stopp für Brauchwasser | 5 bis 70 °C in ganzen Grad, abhängig von den Nachbarstufen |
 | VVM S320 | 140 NAT / Norm Außentemperatur und 141 NAT / Delta T | −40,0 bis +20,0 °C und 1,0 bis 25,0 °C, jeweils Schritt 0,1 °C |
 | VVM S320 | 202 Raumeinfluss und 206 Raumsollwert | 0 oder 1 und bei aktivem Raumeinfluss 16,0 bis 25,0 °C in Schritten von 0,1 °C |
 | VVM S320 | 697 Mehr Brauchwasser | Einmalig 1 pro Tastendruck. H225 ist die nur lesbare Restdauer. |
@@ -62,15 +64,17 @@ VVM und ERS stellen die nachfolgenden Einstellungen unabhängig von der Diagnose
 
 Jede Einstellung belegt ein Wort. Die Grenzen in `CONTROL_WRITE_RANGES` beziehen sich auf die ganzzahligen Rohwerte. `setting_raw_value` prüft Bereich und Schrittweite vor der Umrechnung. Ein angezeigter Wert von −17,4 °C an H140 ergibt −174, übermittelt als `0xFF52`. H30 nutzt weiterhin das niederwertige Byte mit Vorzeichen. Der Controllerzugriff hält Schreibbefehl und Rücklesen zusammen, auch wenn zwei Bedienelemente gleichzeitig dasselbe Register adressieren. Nach erfolgreicher Prüfung fordert die Integration eine Aktualisierung an. Sie wiederholt keine Befehle. Bei Abweichungen vor einer erneuten Bedienung zuerst am Gerät nachsehen. Einrichtung, Polling, Neustart und Änderung der Optionen senden keine Schreibbefehle.
 
-Die sechs BW-Felder berechnen ihre Grenzen aus den letzten gültigen Werten. Vor dem Schreiben prüft der Coordinator beide Dreiergruppen unter derselben Sperre wie den Schreibbefehl. H61 bleibt außen vor. Ungültige Werte oder unvollständige Antworten verhindern das Schreiben. Die Integration passt keine zweite Stufe an. Die [Registerübersicht](registeruebersicht.md) beschreibt die vorläufigen Grenzen.
+Die sechs bestätigten BW-Felder berechnen ihre Grenzen aus den letzten gültigen Werten. Die Untergrenze wird auf ganze Grad aufgerundet und die Obergrenze abgerundet. Eingaben mit Nachkommastellen werden auch im direkten Schreibpfad abgewiesen. Das Registerformat s16 ÷ 10 bleibt für vorhandene Zehntelgrade erhalten. Vor dem Schreiben prüft der Coordinator beide Dreiergruppen unter derselben Sperre wie den Schreibbefehl. H61 bleibt außen vor. Ungültige Werte oder unvollständige Antworten verhindern das Schreiben. Die Integration passt keine zweite Stufe an. Die [Registerübersicht](registeruebersicht.md) beschreibt die vorläufigen Grenzen.
 
 ### Raumthermostat, Boiler und Lüftung
 
 - Die [Klimaentität](https://contributors.home-assistant.io/core/entities/climate/) der VVM liest BT50 an I26. H202 = 0 entspricht Auto mit Heizkurve. H202 = 1 entspricht Heizen mit Raumeinfluss. Nur dann ist H206 der aktive Sollwert. Die Zahleneingabe zeigt H206 auch in Auto. Zum Ändern muss Heizen bereits aktiv sein. Die Integration prüft H202 unmittelbar vor dem Schreiben erneut. Das Attribut `editable` steuert die optionale [Dashboard-Karte](docs/nibe-room-target.js). Die HA-Geräteansicht behält den Zahlenwert mit Schlosssymbol. Ein fehlender Raumwert oder ein ungültiger Sollwert verhindert die Aktivierung. Bereits nachweislich aktiver Raumeinfluss lässt sich auch bei fehlendem BT50 wieder deaktivieren.
-- H202 und H210 sind zusätzlich als lesende Diagnosesensoren verfügbar. H202 wird nur über die Moduswahl gesteuert. H210, H181, H237 und H2743 bleiben lesende Thermostatattribute. Sie sind von Schreibzugriffen ausgeschlossen. Die Thermostatmodi beziehen sich auf den Raumeinfluss. Sie treffen keine Aussage über den Verdichterlauf. Aus bleibt bis zur Prüfung des manuellen Anlagenbetriebs zurückgestellt.
+- H202 ist zusätzlich als bestätigter regulärer Sensor mit „nein“ und „ja“ sichtbar. H210 bleibt ein Diagnosesensor. H202 wird nur über die Moduswahl gesteuert. H210, H181, H237 und H2743 bleiben lesende Thermostatattribute. Sie sind von Schreibzugriffen ausgeschlossen. Die Thermostatmodi beziehen sich auf den Raumeinfluss. Sie treffen keine Aussage über den Verdichterlauf. Aus bleibt bis zur Prüfung des manuellen Anlagenbetriebs zurückgestellt.
 - Der [Brauchwasserspeicher](https://contributors.home-assistant.io/core/entities/water-heater/) verwendet BT7 als Istwert. Nur die Betriebsarten von H56 sind wählbar. Die ERS stellt den Modus `fan_only` mit H104 als Lüftungsprofil und BT22 als Isttemperatur bereit. Beide Geräte verwenden mit den bestehenden Auswahllisten dieselbe Zuordnung von Registercodes und denselben Messstand. Neue Abfragen für die beiden Auswahllisten entfallen.
 
 ### Filterreset als Sonderfall
+
+Die ERS10-400 ist im RC-Stand für die Nutzungsphase freigegeben. Ihre Schreibgrenzen und die Sperren für den Filterreset bleiben bestehen.
 
 H22 fehlt bewusst in der allgemeinen Schreibfreigabe. Der ERS-Taster nutzt eine eigene Methode mit Sperre gegen parallele Aufrufe. Er verlangt einen erfolgreichen Messstand mit zwei gültigen Alarmnummern, mindestens einmal 222 und sonst nur 0 oder 222. Vor jedem der beiden Impulswerte 0 und 1 liest die Methode I1975 und I1976 erneut und bricht bei Abweichung ab. Danach fordert sie eine Aktualisierung an. Die Register liefern keine vollständige Alarmliste. Der allgemeine Reset ist deshalb nur nach Sichtprüfung der Anlage sinnvoll. Es gibt keine automatische Quittierung. [Impulsfolge im HA-NIBE-Modul](https://raw.githubusercontent.com/home-assistant/core/dev/homeassistant/components/nibe_heatpump/button.py)
 

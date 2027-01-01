@@ -217,6 +217,24 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 - „Abtauung Detail“ unterscheidet inaktiv, aktive und passive Abtauung. Der Binärsensor bleibt erhalten. Bei Alarm und Abtauung steht der ursprüngliche Code in `raw_value`.
 - Die Diagnose enthält die Rohwerte für Wärmepumpentyp und Verdichtergröße. Eine Zuordnung zur Geräteleistung in kW steht noch aus.
 
+## v0.9.2 — Geräteinformationen, ganze Brauchwassergrade und ERS-Nutzungsphase
+
+### ERS10-400
+
+- Alle Werte, Sensoren und Eingabefelder sind laut Betreiber geprüft und verifiziert. Die ERS erreicht als einzelnes Modul den RC-Stand und geht in die Nutzungsphase. Bedienung und Schutzbedingungen bleiben unverändert. Die Gesamtintegration bleibt in der Reihe 0.9.x.
+
+### F2050
+
+- Der Gerätename „NIBE F2050“ und die Gerätekennung bleiben erhalten. Beim Einrichten und Neuladen liest die Integration die Verdichtergröße I1453. Die bestätigte 6 ergibt „F2050-6“. Für die 10 ist „F2050-10“ vorgesehen. Andere Größen lassen das Modell ohne Zusatz.
+- I1452 ergänzt bei Rohwert 21 die Geräteart „Luft-Wasser-Wärmepumpe“. Der Hersteller lautet „NIBE Energy Systems“. Die alte Typ-Entität entfällt. Wer sie in Automationen verwendet, sollte diese Verweise entfernen. Die Verdichtergröße bleibt in der Diagnose.
+- Die Praxisprüfung von „Abtauung Detail“ ist offen. Der bestätigte binäre Abtaustatus bleibt unverändert.
+
+### VVM S320
+
+- Alle sechs geprüften Brauchwasserfelder akzeptieren neue Werte in ganzen Grad. Automationen müssen ebenfalls ganze Grad übergeben. Die Integration liest vorhandene Zehntelgrade unverändert und rundet ausschließlich die zulässigen Eingabegrenzen nach innen. Bei 42 °C Stopp Niedrig ist der erste mögliche normale Stopp 44 °C.
+- „Raumeinfluss aktiv“ erscheint unter den regulären Sensoren. Die Werte lauten „nein“ und „ja“. Der Faktor bleibt in der Diagnose. Die Umschaltung erfolgt weiterhin über den Thermostat.
+- I2128 bleibt auf dieser Anlage ohne Messwert. Die erneute Prüfung hat keinen weiteren belegten GP6-Status für die VVM ergeben. Die [Registerübersicht](registeruebersicht.md) grenzt die übrigen GP6-Einträge ab.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.

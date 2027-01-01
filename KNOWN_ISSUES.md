@@ -1,24 +1,26 @@
-# Prüfplan und bekannte Einschränkungen für v0.9.1
+# Prüfplan und bekannte Einschränkungen für v0.9.2
 
-Eine abgehakte Prüfung bezieht sich auf die bisher gemeldeten Beobachtungen an der Kombination VVM S320, F2050 und ERS10-400. Die neuen Funktionen wurden nur mit simulierten Registerwerten geprüft. Ein erfolgreicher Modbus-Rücklesevorgang allein belegt noch keine Wirkung an der Anlage.
+Eine abgehakte Prüfung bezieht sich auf die bisher gemeldeten Beobachtungen an der Kombination VVM S320, F2050 und ERS10-400. Die ERS10-400 geht mit RC-Status in die Nutzungsphase. Die Gesamtintegration bleibt in der Testreihe 0.9.x. Neu geänderte Softwarefunktionen sind bis zur Rückmeldung vom Gerät nur simuliert geprüft. Ein erfolgreicher Modbus-Rücklesevorgang allein belegt noch keine Wirkung an der Anlage.
 
-## v0.9.1 am Gerät prüfen
+## Rückmeldungen und offene Prüfungen für v0.9.2
 
 - [x] **KI-34 · Alarm** – I1975 und die Werte 0 (nein) und 221 (Niederdruckalarm) sind bestätigt. Weitere Codes mit Uhrzeit und Reglertext dokumentieren. Unbekannte Nummern bleiben sichtbar.
-- [x] **KI-35 · Quelle der Bypasstemperatur** – H1044 ist als Einstellwert bestätigt. Die neue Schreibrichtung separat unter KI-36 prüfen.
-- [ ] **KI-36 · Bypass und Wartung** – Bei der nächsten geplanten Anpassung H1044 vor und nach dem Schreiben mit der ERS vergleichen. Bei der nächsten Filtermeldung das Attribut `Wartung` beobachten. Für den Reset gilt KI-14.
-- [ ] **KI-37 · Brauchwassergrenzen** – Alle sechs Ausgangswerte H58–60 und H62–64 ablesen. Bei einer ohnehin anstehenden Änderung nur ein Feld verstellen und alle sechs Rückmeldungen prüfen. Insbesondere die abgeleitete Grenze 43,1 °C für Normal bei 42,0 °C Niedrig mit dem Gerätemenü abgleichen. Abweichende Mindestabstände und zulässige Schrittweiten protokollieren.
-- [ ] **KI-38 · Spreizung und GP6** – I5 minus I7 mit der Anzeige vergleichen. Den Status I2128 bei mehreren Drehzahlen zeitgleich mit der GP6-Anzeige aufzeichnen. Nur mit bestätigter Skala als „GP6 Umwälzpumpe Drehzahl“ in Prozent übernehmen. I1102 und I1636 sind GP1 zugeordnet.
-- [ ] **KI-39 · Gerätekennung** – I1452 und I1453 zusammen mit Typenschild F2050-6 und Firmware erfassen. Beide sind einheitenlose Rohwerte. Bei Fehllesungen den Status des jeweiligen Blocks angeben.
-- [ ] **KI-40 · ERS-Leistung** – Im Export fehlt ein belegtes elektrisches Leistungsregister der ERS. Bei neuem Export mit dem separaten Zigbee-Zähler bei mehreren Lüftungsstufen vergleichen. Rund 37 W sind ein beobachteter Betriebspunkt.
-- [x] **KI-41 · Abtaucodes** – [NIBE, Seite 10](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10) dokumentiert I1805 mit 0 inaktiv, 1 aktiv und 2 passiv. Die Zuordnung ist geklärt. Welche Modi die F2050 tatsächlich durchläuft, lässt sich im Verlauf beobachten.
+- [x] **KI-35 · Quelle der Bypasstemperatur** – H1044 ist als Einstellwert bestätigt.
+- [x] **KI-36 · Bypass und Wartung** – ERS-Werte und Eingabefelder im Betrieb verifiziert. Keine Änderungen geplant.
+- [x] **KI-37 · Brauchwassergrenzen** – Die Steuerung aller sechs Start- und Stopptemperaturen wurde bestätigt. Die Änderung der Schrittweite wird separat unter KI-42 geprüft.
+- [ ] **KI-38 · Spreizung und GP6** – I5 minus I7 mit der Anzeige vergleichen. I2128 ist an der VVM nicht verfügbar. Bei einem neuen Modbus-Export prüfen, ob eine GP6-Quelle hinzugekommen ist. Falls ja, den Status mit der Betriebsinfo der VVM bei laufender und stehender Pumpe vergleichen. Ein fehlender Wert ist kein Ausschaltzustand.
+- [x] **KI-39 · Gerätekennung** – Der Betreiber hat I1453 = 6 für die F2050-6 bestätigt und I1452 = 21 der Geräteart Luft-Wasser-Wärmepumpe zugeordnet.
+- **KI-40 · ERS-Leistung zurückgestellt** – Kein belegtes elektrisches Leistungsregister. Der externe Zigbee-Zähler bleibt die Referenz. Für die Nutzungsphase ist keine Erweiterung geplant.
+- [ ] **KI-41 · Abtauung Detail** – Bei natürlich auftretender Abtauung I1805 und die Anzeige am Regler zeitgleich vergleichen. [NIBE, Seite 10](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10) dokumentiert 0 inaktiv, 1 aktiv und 2 passiv. Die Detailzustände sind noch nicht am Gerät bestätigt. Der Binärsensor ist verifiziert.
+- [ ] **KI-42 · Ganze Grad** – Beim nächsten regulären Ändern der Brauchwassertemperaturen 1-°C-Schritte und Rücklesen prüfen. Bei 42 °C Stopp Niedrig ergibt sich mindestens 44 °C Stopp Normal. Bestehende Zehntelgrade müssen vor der ersten Änderung erhalten bleiben.
+- [ ] **KI-43 · HA-Geräteinformationen** – Nach dem Neuladen bleibt der Name „NIBE F2050“. Modell und Hersteller sollten „F2050-6, Luft-Wasser-Wärmepumpe“ und „NIBE Energy Systems“ zeigen. I1453 bleibt in der Diagnose, I1452 entfällt als Entität. Die Variante F2050-10 ist bislang nur simuliert geprüft.
 
 ## Zuerst nach dem Update
 
-- [ ] **KI-19 · Update** – Version 0.9.1 prüfen. Das alte H1044-Sensorfeld durch die Zahleneingabe ersetzen. Vorlagen für „COP aktuell“ auf den Text „inaktiv“ und für I1975 und I1805 auf das Attribut `raw_value` prüfen. Die F2050 soll als bestehendes Gerät mit bisheriger Historie erscheinen. Eigene Anzeigenamen können alte Texte behalten. Links und Automationen von den bisherigen Sensoren H140 und H141 auf die Zahleneingaben umstellen. Die drei Diagnosekopien H697, H1069 und H1070 müssen fehlen, während Taster und PV-Schalter weiterhin vorhanden sind.
-- [ ] **KI-21 · Sichtbarkeit** – Diagnose ausblenden. Prüfen, ob „Verdichterstatus Detail“, „Mehr Brauchwasser Restdauer“, Boiler, Lüftung, Raumthermostat und die NAT-Eingaben sichtbar bleiben. Auch Alarm, Spreizung und alle sechs BW-Felder müssen sichtbar bleiben. Diagnose wieder einschalten, um H202, H210, I2128, I1452 und I1453 zu sehen.
+- [ ] **KI-19 · Update** – Version 0.9.2 prüfen. Verweise auf den entfallenen I1452-Sensor entfernen. Automationen für H202 auf „ja“ und „nein“ umstellen und für H58–60 und H62–64 ganze Grad verwenden.
+- [ ] **KI-21 · Sichtbarkeit** – „Raumeinfluss aktiv“ bleibt mit deaktivierter Diagnose unter Sensoren sichtbar. Bei aktivierter Diagnose erscheinen der Faktor H210, die Verdichtergröße und „Abtauung Detail“.
 - [ ] **KI-08 · Verdichterstatus** – Im Stillstand und im Betrieb `raw_value`, `scaled_value`, `status_register` und `status_text` mit I1803 und dem Regler vergleichen. I141 ist eine Frequenzgrenze. Bei unklarer Codierung sollte I1803 als Quelle erscheinen. Bis zur Klärung keine Regelung darauf stützen.
-- [ ] **KI-14 · Neuer Filterreset** – Erst bei der nächsten regulären Filterwartung prüfen. Nach dem Wechsel am Regler sicherstellen, dass nur die Filtermeldung 222 ansteht. I1975 und I1976 vor und nach der Aktion ablesen. Beide müssen verfügbar sein und dürfen ausschließlich 0 oder 222 melden, davon mindestens einmal 222. Einmal „Drücken“ wählen und prüfen, ob die Meldung verschwindet und H119 unverändert bleibt. H22 quittiert allgemein. Bei anderen Hinweisen oder unklarem Ergebnis am Regler prüfen und den Taster nicht erneut auslösen.
+- [x] **KI-14 · Filterreset** – Die ERS ist für die Nutzungsphase freigegeben. Der allgemeine Reset H22 bleibt auf die alleinige Filtermeldung 222 begrenzt. Vor einer Quittierung weiterhin am Gerät auf weitere Meldungen prüfen.
 - [ ] **KI-22 · Gesamtzähler** – Die vorhandenen kWh-Stände von I3821 und I3823 mit der NIBE-Energieübersicht am selben Zeitpunkt vergleichen. Nach Heiz- und Warmwasserbetrieb erneut ablesen. Die Zuordnung zu den Komponenten, der Start des Erfassungszeitraums und das Verhalten bei einem Firmwarewechsel sind offen. Bei fehlenden Registern die Firmwareversion mit erfassen.
 
 ## Laufzeit und Messwerte
@@ -45,10 +47,11 @@ Einstellungen nur einzeln und bei Bedarf verändern. Vorherigen Wert und Zeitpun
 - [x] **KI-11 · ERS-Darstellung** – Sollwerte, Filterintervall, Bypasstemperatur und die übrigen bisherigen Anzeigen sind freigegeben.
 - [x] **KI-12 · Mehr Brauchwasser** – Die bestätigte Restdauer H225 ist als regulärer Sensor verfügbar. Taster H697 und Status I1078 bleiben getrennt.
 - [ ] **KI-13 · PV-Schalter** – Bei vorhandenem PV-Modul die beiden Einstellungen H1069 und H1070 unabhängig mit dem Regler vergleichen. Die Einstellung und ein tatsächlich vorhandener PV-Überschuss sind verschiedene Zustände.
-- [ ] **KI-20 · Raumeinfluss** – Bei der nächsten regulären Bedienung die Anzeige der VVM mit „Auto“ (H202 = 0) und „Heizen“ (H202 = 1) vergleichen. BT50, H206 und H210 vor und nach der Umstellung notieren. In Auto bleibt H206 ablesbar und gesperrt. Die optionale Dashboard-Karte soll den Wert grau anzeigen. In Heizen muss die Zahleneingabe von 16 bis 25 °C mit dem Thermostat übereinstimmen. Bei fehlender Wirkung die Raumfühlerzuordnung und den Faktor am Gerät prüfen.
+- [x] **KI-20 · Raumeinfluss aktiv** – H202 ist als regulärer Sensor bestätigt. 0 bedeutet „nein“, 1 bedeutet „ja“.
+- [ ] **KI-44 · Raumtemperatur Soll** – Die Wirkung von H206 bei aktivem Raumeinfluss prüfen. In Auto muss das Feld ablesbar und gegen Schreiben gesperrt bleiben. H210 bleibt in der Diagnose.
 - [ ] **KI-30 · Aus bleibt gesperrt** – Bei einer ohnehin vorgesehenen Prüfung der manuellen Betriebsart die Thermostattribute `manual_heating_allowed_h181`, `operating_mode_h237` und `operating_mode_h2743` vor und nach der Änderung am Regler protokollieren. Die Anzeige für Heizfreigabe, Kühlung und Zusatzheizung mit erfassen. Bis zur Auswertung bleiben diese Register rein lesend.
 - [ ] **KI-31 · Boiler** – Die Temperatur muss BT7 entsprechen. Niedrig, Mittel, Hoch und Smart Control im Boiler und im bisherigen Dropdown vergleichen. Eine Umstellung an der Anlage sollte nach dem nächsten Abruf in beiden erscheinen.
-- [ ] **KI-32 · Lüftungsanlage** – Im reinen Lüftungsmodus die fünf Profile mit dem bestätigten Auswahlfeld vergleichen. Normal bedeutet H104 = 0. Die Temperatur muss BT22 nach dem Wärmetauscher entsprechen. Die Rückkehr der Anlage auf Normal sollte beide Ansichten aktualisieren.
+- [x] **KI-32 · Lüftungsanlage** – BT22 als Isttemperatur und alle fünf Lüftungsprofile sind mit der ERS-Freigabe bestätigt.
 - [ ] **KI-33 · NAT** – Die zwei Felder mit dem VVM-Menü 7.1.6.2 vergleichen. Vorzeichen und eine Nachkommastelle prüfen. Nur bei einer ohnehin nötigen Änderung prüfen, ob der neue Wert auch am Regler übernommen wurde.
 
 ## Erledigte Punkte und bewusste Einschränkungen

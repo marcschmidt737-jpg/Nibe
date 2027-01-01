@@ -4,12 +4,14 @@ import asyncio
 from datetime import datetime, timezone
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, call
+from unittest.mock import AsyncMock, Mock, call, patch
 
 from homeassistant.components.climate import HVACMode
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.nibe.binary_sensor import NibeFilterAlarm
+from custom_components.nibe import _remove_retired_entities, sensor
+from custom_components.nibe.binary_sensor import NibeFilterAlarm, NibeStateSensor
+from custom_components.nibe.const import CONF_SHOW_DIAGNOSTICS, DeviceKey
 from custom_components.nibe.climate import NibeRoomThermostat, NibeVentilation
 from custom_components.nibe.coordinator import NibeCoordinator, NibeSnapshot
 from custom_components.nibe.image import HeatingCurve
@@ -211,17 +213,31 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
         for spec, raw in zip(DHW_TEMPERATURES, words):
             self.assertIn(spec.key, NUMBER_KEYS)
             field = NibeRegisterNumber(self.coordinator, spec)
+            self.assertEqual(field._attr_native_step, 1)
             self.assertEqual(field.native_value, raw / 10)
             if spec.address == 63:
-                self.assertEqual(field.native_min_value, 43.1)
-                self.assertEqual(field.native_max_value, 47.9)
+                self.assertEqual(field.native_min_value, 44)
+                self.assertEqual(field.native_max_value, 47)
             self.unit.reset_mock()
-            self.unit.read_holding_registers.side_effect = [words[:3], words[3:], [raw + 1]]
-            await field.async_set_native_value((raw + 1) / 10)
+            self.unit.read_holding_registers.side_effect = [words[:3], words[3:], [raw + 10]]
+            await field.async_set_native_value((raw + 10) / 10)
             self.assertEqual(self.unit.mock_calls, [
                 call.read_holding_registers(58, 3), call.read_holding_registers(62, 3),
-                call.write_register(spec.address, raw + 1), call.read_holding_registers(spec.address, 1),
+                call.write_register(spec.address, raw + 10), call.read_holding_registers(spec.address, 1),
             ])
+
+    async def test_dhw_legacy_tenths_read_without_fractional_writes(self):
+        words = [455, 420, 390, 480, 452, 420]
+        self.coordinator.data = snapshot(**{s.key: w for s, w in zip(DHW_TEMPERATURES, words)})
+        for spec, raw in zip(DHW_TEMPERATURES, words):
+            field = NibeRegisterNumber(self.coordinator, spec)
+            self.assertEqual(field.native_value, raw / 10)
+            with self.assertRaises(HomeAssistantError):
+                await field.async_set_native_value(44.1)
+            with self.assertRaises(HomeAssistantError):
+                await self.coordinator.async_write_control_register(spec.address, 441)
+        self.unit.read_holding_registers.assert_not_awaited()
+        self.unit.write_register.assert_not_awaited()
 
     async def test_dhw_rejects_conflicts_missing_or_stale_neighbours(self):
         starts, stops = [450, 420, 390], [480, 450, 420]
@@ -233,8 +249,55 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
         for response in ([], [450, 420], [450, 65535, 390], TimeoutError(), [450, 420, 435]):
             self.unit.read_holding_registers.side_effect = [response, stops]
             with self.assertRaises(HomeAssistantError):
-                await self.coordinator.async_write_control_register(64, 421)
+                await self.coordinator.async_write_control_register(64, 420)
         self.unit.write_register.assert_not_awaited()
+
+    async def test_device_variants_and_diagnostic_visibility(self):
+        for size, kind, expected in (
+            (6, 21, "F2050-6, Luft-Wasser-Wärmepumpe"),
+            (10, 21, "F2050-10, Luft-Wasser-Wärmepumpe"),
+            (6, 99, "F2050-6"), (0, 0, "F2050"), (255, 255, "F2050"),
+        ):
+            self.coordinator.data = snapshot(eb101_type=kind, eb101_size=size)
+            for show in (False, True):
+                entry = self.coordinator.entry
+                entry.options[CONF_SHOW_DIAGNOSTICS] = show
+                entry.runtime_data = SimpleNamespace(coordinator=self.coordinator)
+                entities = []
+                await sensor.async_setup_entry(None, entry, entities.extend)
+                keys = {e.spec.key for e in entities if hasattr(e, "spec")}
+                self.assertNotIn("eb101_type", keys)
+                self.assertIn("room_influence", keys)
+                self.assertEqual("eb101_size" in keys, show)
+                self.assertEqual("defrost_raw" in keys, show)
+                for entity in entities:
+                    info = entity._attr_device_info
+                    if ("nibe", f"test_{DeviceKey.F2050.value}") in info["identifiers"]:
+                        self.assertEqual(info["name"], "NIBE F2050")
+                        self.assertEqual(info["model"], expected)
+                        self.assertEqual(info["manufacturer"], "NIBE Energy Systems")
+        self.coordinator.data = snapshot()
+        self.assertEqual(NibeCurrentCopSensor(self.coordinator)._attr_device_info["model"], "F2050")
+
+    def test_retire_type_sensor_only_for_this_entry(self):
+        registry = Mock()
+        entries = [
+            SimpleNamespace(platform="nibe", entity_id="sensor." + key, unique_id=key)
+            for key in ("test_input_1452_eb101_type", "test_input_1453_eb101_size",
+                        "other_input_1452_eb101_type", "test_holding_202_room_influence")
+        ]
+        with patch("custom_components.nibe.er") as er:
+            er.async_get.return_value = registry
+            er.async_entries_for_config_entry.return_value = entries
+            _remove_retired_entities(Mock(), self.coordinator.entry)
+        registry.async_remove.assert_called_once_with("sensor.test_input_1452_eb101_type")
+
+    def test_defrost_binary_verification_separate_from_details(self):
+        self.coordinator.data = snapshot(defrost_raw=2)
+        binary = NibeStateSensor(self.coordinator, "defrost_raw", (1, 2))
+        self.assertTrue(binary.is_on)
+        self.assertEqual(binary.extra_state_attributes["verification_status"], "confirmed")
+        self.assertEqual(REGISTERS_BY_KEY["defrost_raw"].verification, "probable")
 
     async def test_bypass_and_filter_maintenance(self):
         field = NibeRegisterNumber(self.coordinator, REGISTERS_BY_KEY["ers_bypass_temperature"])
@@ -272,7 +335,8 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
     def test_numeric_display_and_sparse_modes(self):
         for key, raw, expected in (
             ("alarm_number", 0, "nein"), ("alarm_number", 221, "Niederdruckalarm (221)"),
-            ("alarm_number", 303, "Alarm (303)"), ("room_influence", 1, "Aktiv"),
+            ("alarm_number", 303, "Alarm (303)"), ("room_influence", 1, "ja"),
+            ("room_influence", 0, "nein"), ("room_influence", 2, None),
             ("room_factor", 15, 1.5), ("defrost_raw", 0, "Inaktiv"),
             ("defrost_raw", 1, "Aktive Abtauung"), ("defrost_raw", 2, "Passive Abtauung"),
             ("defrost_raw", 3, None),

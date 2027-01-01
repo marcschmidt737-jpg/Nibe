@@ -1,4 +1,4 @@
-# NIBE-Registerübersicht für v0.9.1
+# NIBE-Registerübersicht für v0.9.2
 
 ## Herkunft und Leseschlüssel
 
@@ -8,8 +8,8 @@ Die [Matrix](registermatrix.csv) enthält die 893 Datensätze des Anlagenexports
 
 Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F2050 und ERS 1/AZ30 für die ERS10-400. Die VVM S320 stellt auch gemeinsame Anlagenwerte bereit. Die Zuordnung zur Gerätekarte beschreibt allein die Anzeige in Home Assistant.
 
-- `confirmed` steht für eine bestätigte Ablesung, Codierung oder dokumentierte Quelle. 41 der 97 Lesequellen tragen diesen Status.
-- `probable` kennzeichnet 35 plausible Zuordnungen mit offenen Praxisfragen. Bei 21 weiteren aktiven Quellen ist die Bedeutung oder die installierte Variante noch offen (`unknown`).
+- `confirmed` steht für eine bestätigte Ablesung, Codierung oder dokumentierte Quelle. 49 der 97 Lesequellen tragen diesen Status.
+- `probable` kennzeichnet 29 plausible Zuordnungen mit offenen Praxisfragen. Bei 19 weiteren aktiven Quellen ist die Bedeutung oder die installierte Variante noch offen (`unknown`).
 - `excluded` kennzeichnet ausgeschlossene oder entfernte Quellen. Eine Lesebestätigung gibt keine Schreibrechte. Nur die in der [Architektur](architektur.md) aufgeführten Holding-Register haben Bedienelemente.
 
 ## VVM S320
@@ -23,7 +23,7 @@ Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F205
 | I1018 | Frostschutz Status | u16. 0 = Inaktiv, 1 = Aktiv. [Registerliste, S. 17](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=17) |
 | I1017 | BT2 Vorlauftemperatur Heizkreis Soll in °C, s16 ÷ 10 | Berechneter Vorlauf von Klimatisierungssystem 1. I5 zeigt den Istwert. |
 | I5 − I7 | BT2/BT3 Spreizung | Vorlauf minus Rücklauf in °C mit Vorzeichen und einer Nachkommastelle. Beide Messwerte müssen gültig sein. |
-| I2128 | GP6 Pumpenstatus (Rohwert) | [NIBE V1.1, S. 34](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=34) nennt einen Status für GP6 ohne gesicherte Prozentskala. Nur Diagnose. H2128 ist eine andere Funktion. |
+| I2128 | GP6 Pumpenstatus (Rohwert) | Auf dieser Anlage nicht verfügbar. [NIBE V1.1, S. 34](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=34) nennt einen VVM-Status, ohne bestätigte Codierung. Aus einer fehlenden Antwort lässt sich kein „Aus“ ableiten. |
 | I1102 | GP1 Umwälzpumpe Drehzahl in %, u8 | Heizungsumwälzpumpe am Hauptgerät. Auch [I1636](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10) ist GP1 zugeordnet. Der beobachtete Wert 30 % ist ein Vergleichswert. |
 | H11 | Gradminuten, s32 ÷ 10 | Unter Sensoren. Bei niedrigerem Wort zuerst waren −105,2 GM bestätigt. |
 | I1078 | Mehr Brauchwasser Status, u8 | 0 = Aus, 1 = Ein. H225 ist die Restdauer und H697 der Taster. |
@@ -31,10 +31,10 @@ Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F205
 | H26, H30 | Heizkurve und Heizkurve Offset | Zahleneingaben 0–15 bzw. −10 bis +10. Beide s8, Schrittweite 1. |
 | H34, H38 | Untere und obere Vorlaufgrenze | s16 ÷ 10 °C, nur für die Grafik. |
 | H39–45 | Eigene Kurve P7 bis P1 | Nur für H26 = 0. Sieben Werte in °C, hier von +20 bis −40 °C Außentemperatur in 10er-Schritten zugeordnet. |
-| H58, H59, H60 | BW Hoch, Normal und Niedrig Starttemperatur | s16 ÷ 10 °C, Eingabefelder mit Rücklesen. |
-| H62, H63, H64 | BW Hoch, Normal und Niedrig Stopptemperatur | s16 ÷ 10 °C, Eingabefelder mit Rücklesen. |
+| H58, H59, H60 | BW Hoch, Normal und Niedrig Starttemperatur | s16 ÷ 10 °C, bestätigte Eingabefelder in ganzen Grad mit Rücklesen. |
+| H62, H63, H64 | BW Hoch, Normal und Niedrig Stopptemperatur | s16 ÷ 10 °C, bestätigte Eingabefelder in ganzen Grad mit Rücklesen. |
 | H140, H141 | NAT / Norm Außentemperatur und NAT / Delta T | Einstellbar in 0,1 °C. H140 von −40,0 bis +20,0 °C. H141 von 1,0 bis 25,0 °C. Beide s16 ÷ 10. Das gleich nummerierte I141 bleibt unabhängig. |
-| H202, H206 | Raumthermostat für Klimatisierungssystem 1 | H202 aktiviert den Raumeinfluss mit 1, Auto setzt 0. „Raumeinfluss aktiv“ zeigt H202 in der Diagnose. „Raumtemperatur Soll“ zeigt H206 in beiden Modi an. Einstellbar bei aktivem Raumeinfluss von 16,0 bis 25,0 °C (s16 ÷ 10). |
+| H202, H206 | Raumthermostat für Klimatisierungssystem 1 | H202 aktiviert den Raumeinfluss mit 1, Auto setzt 0. „Raumeinfluss aktiv“ zeigt H202 als bestätigten Sensor mit 0 = nein und 1 = ja. „Raumtemperatur Soll“ zeigt H206 in beiden Modi an. Einstellbar bei aktivem Raumeinfluss von 16,0 bis 25,0 °C (s16 ÷ 10). |
 | H210 | Raumeinfluss Faktor | u8 ÷ 10. Als Diagnosesensor und Attribut ablesen, insbesondere bei ausbleibender Raumwirkung. |
 | H181, H237, H2743 | Heizfreigabe und Betriebsarten | Ausschließlich Attribute zur Prüfung der manuellen Betriebsart. Keine Umschaltung und kein Schreibzugriff. |
 | H56 | Warmwasserkomfort | Sensor, Auswahl und Boiler verwenden 0 = Niedrig, 1 = Mittel, 2 = Hoch, 4 = Smart Control. |
@@ -48,11 +48,15 @@ NIBE dokumentiert BF1, GP1, Zusatzheizungsstufen und die Energiequellen in der [
 
 ### Brauchwassergrenzen
 
-Die sechs Eingaben verwenden den Exportbereich 5,0–70,0 °C in Schritten zu 0,1 °C. Je Stufe gilt Start < Stopp. Für Start und Stopp gilt Niedrig < Normal < Hoch. Zusätzlich liegt der normale Stopp laut Betreiberbeispiel mehr als 1,0 °C über dem niedrigen Stopp. Bei 42,0 °C ergibt das mindestens 43,1 °C. Der niedrige Stopp liegt mindestens 1,0 °C unter dem hohen Stopp. Bei 48,0 °C sind das höchstens 47,0 °C. Der tatsächliche Normalwert kann die Grenze weiter senken. Diese aus den Beispielen abgeleiteten Regeln sind an der Anlage noch zu prüfen. H61 bleibt unberührt.
+Die sechs geprüften Felder lesen Zehntelgrad und akzeptieren neue Werte von 5 bis 70 °C in Schritten zu 1 °C. Je Stufe gilt Start < Stopp. Für Start und Stopp gilt Niedrig < Normal < Hoch. Der normale Stopp muss mehr als 1 °C über dem niedrigen Stopp liegen. Bei 42 °C sind damit mindestens 44 °C wählbar. Bei einem hohen Stopp von 48 °C liegt die niedrige Grenze höchstens bei 47 °C. Der Normalwert kann sie weiter senken. H61 bleibt unberührt.
+
+### GP6 auf der VVM S320
+
+NIBE beschreibt GP6 als [zweite Heizungsumwälzpumpe](https://assetstore.nibe.se/hcms/v2.3/entity/document/875886/storage/ODc1ODg2LzAvbWFzdGVy#page=12) und führt ihren Status in den [Betriebsinformationen](https://www.nibe.eu/webdav/files/myuplink_changelog/nibe-n.pdf#page=67). I2128 fehlt im Anlagenexport und liefert hier keinen Messwert. Die [Einstellungen H1553 und H1554](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=53) betreffen Automatik und Drehzahlbegrenzung. [H2674](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=72) gehört zum Zubehör SAM. Diese Quellen und die GP1-Werte I1102 und I1636 belegen keinen aktuellen GP6-Betrieb. H2128 ist eine Zoneneinstellung. Es gibt keinen gesicherten Ersatz für den Status.
 
 ### Raumeinfluss und NAT
 
-Die [NIBE-Registerübersicht](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=8) bestätigt BT50 an I26. Die [Registerliste, Seiten 42 und 43](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=42) unterscheidet H202 für die Aktivierung, H206 für den Sollwert und H210 für den Faktor. Das gesonderte Zonenregister H2505 bleibt unberührt. Die Wirkung von H202 und H206 an der konkreten Anlage ist noch zu prüfen.
+Die [NIBE-Registerübersicht](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=8) bestätigt BT50 an I26. Die [Registerliste, Seiten 42 und 43](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=42) unterscheidet H202 für die Aktivierung, H206 für den Sollwert und H210 für den Faktor. Das gesonderte Zonenregister H2505 bleibt unberührt. Die Anzeige von H202 ist bestätigt. Die Wirkung von H206 bleibt separat zu prüfen.
 
 Für „Aus“ ist die Betriebsart entscheidend. Laut [NIBE, Seite 12](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=12) wirkt H181 auf die Heizfreigabe im manuellen Modus. Die Registerliste unterscheidet [H237 für eine externe Vorgabe](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=43) und [H2743 für die Betriebsart](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=73). Diese drei Register bleiben schreibgeschützt. „Auto“ am Raumthermostat schaltet nur den Raumeinfluss ab.
 
@@ -70,11 +74,11 @@ Der Export führt I364 als S135-BT77 mit s16 ÷ 10 °C. Auch die [NIBE-Registerl
 
 | Register | Anzeige | Einordnung |
 | --- | --- | --- |
-| I1452, I1453 | Wärmepumpentyp und Verdichtergröße EB101 | [NIBE V1.1, S. 24](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=24) führt zwei u8-Kennungen. Diagnose zum Abgleich mit der F2050-6. Die Matrix belegt keine direkte Umrechnung in 6 kW. I1497 und I1498 beziehen sich auf EB100. |
+| I1452, I1453 | Gerätetyp und Verdichtergröße EB101 | [NIBE V1.1, S. 24](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=24) führt zwei u8-Kennungen. I1452 bleibt intern. 21 ergänzt laut Betreiber „Luft-Wasser-Wärmepumpe“. I1453 bleibt als Diagnose sichtbar. 6 ergibt F2050-6, 10 ergibt F2050-10. Die 6 ist am Gerät bestätigt, die 10 bisher simuliert. |
 | I550, I1801 | BP8 Taupunkttemperatur und BP4 Kondensatordruck | Als reguläre Sensoren bestätigt |
 | I1478–1480, I1622 | BT12 Kondensator Vorlauf, BT14 Heißgastemperatur, BT15 Flüssigkeitsleitung und BT16 Verdampfertemperatur | Temperaturen in °C |
 | I1803, I1854 | Verdichter Frequenz aktuell und Verdichter Frequenz angefordert | I1803 s16 ÷ 10 Hz. I1854 u8 in Hz, bestätigt. |
-| I1805 | Abtauung | Bestätigt. 0 = Aus, 1 = aktiv, 2 = passiv. Der Binärsensor ist bei 1 und 2 an. „Abtauung Detail“ zeigt den Modus als Text und den Code in `raw_value`. [NIBE, S. 10](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10) |
+| I1805 | Abtauung | Binäranzeige bestätigt. Die Verifikation der Detailwerte 0 = inaktiv, 1 = aktiv und 2 = passiv an der Anlage steht aus. Der Binärsensor ist bei 1 und 2 an. „Abtauung Detail“ zeigt den Modus als Text und den Code in `raw_value`. [NIBE, S. 10](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10) |
 | I141, I1484 | Verdichterstatus und Verdichterstatus Detail | I141 verwendet Faktor 100. I1484 ist ein bestätigter regulärer Sensor. 20 = Standby, 40 = Abtauung, 60 = Heizbetrieb. |
 | I1489, I1491 | Verdichterstarts und Verdichterbetriebszeit | Jeweils u32, Faktor 1, am Gerät bestätigt. Die Einheit von I1491 ist hier Stunden. |
 | I1968 | Ventilatorstufe | Regulärer Sensor. Stufe × 10 %.  |
@@ -116,7 +120,7 @@ Der Betreiber hat I2180 anhand historischer Daten für diese Anlage als PV-bezog
 
 Die bestätigten Temperaturen I19 (BT20 Ablufttemperatur), I20 (BT21 Fortlufttemperatur), I42 (BT22 Zulufttemperatur) und I107 (BT23 Außenlufttemperatur) verwenden s16 ÷ 10 °C. I2251 und I2252 zeigen die Leistung der Abluft- und Zuluftventilatoren in Prozent. „Wärmerückgewinnung“ berechnet sich als `100 × (I42 − I107) ÷ (I19 − I107)`. Der Nenner muss positiv sein. Nachheizung und Bypass können den Wert beeinflussen.
 
-Der Betreiber hat die bisherigen ERS-Funktionen einschließlich der Stufenwahl freigegeben. H104 versorgt die Anzeige „Ventilationsmodus“, die Auswahl „Ventilationsstufe“ und die Klimaentität „Lüftungsanlage“. Diese verwendet den Modus `fan_only` und zeigt BT22 nach dem Wärmetauscher als Isttemperatur. 0 entspricht Normal, 1 bis 4 der jeweiligen Stufe. Die Rückkehrzeit kann der Regler vorgeben. H1021–1025, H1038–1042 und H119 sind dauerhaft freigeschaltete Eingabefelder. Doppelte Diagnosesensoren entfallen. H1043 wird weder gelesen noch geschrieben. „Bypasstemperatur“ ist der bestätigte Einstellwert H1044 unter Konfiguration. Er ist in ganzen Grad von 2 bis 10 °C einstellbar. [NIBE-Registerliste für H104](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=41) und [ERS S10-400, Menü 1.2.1](https://www.nibe.eu/assets/documents/27735/531298-2.pdf#page=17)
+Alle ERS-Werte, Sensoren und Eingabefelder sind im Betrieb bestätigt. Das Modul erreicht RC-Status und geht in die Nutzungsphase. H104 versorgt die Anzeige „Ventilationsmodus“, die Auswahl „Ventilationsstufe“ und die Klimaentität „Lüftungsanlage“. Diese verwendet den Modus `fan_only` und zeigt BT22 nach dem Wärmetauscher als Isttemperatur. 0 entspricht Normal, 1 bis 4 der jeweiligen Stufe. Die Rückkehrzeit kann der Regler vorgeben. H1021–1025, H1038–1042 und H119 sind dauerhaft freigeschaltete Eingabefelder. Doppelte Diagnosesensoren entfallen. H1043 wird weder gelesen noch geschrieben. „Bypasstemperatur“ ist der bestätigte Einstellwert H1044 unter Konfiguration. Er ist in ganzen Grad von 2 bis 10 °C einstellbar. [NIBE-Registerliste für H104](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=41) und [ERS S10-400, Menü 1.2.1](https://www.nibe.eu/assets/documents/27735/531298-2.pdf#page=17)
 
 Der Anlagenexport enthält keinen belegten elektrischen Leistungswert für die ERS. Die beiden Prozentwerte erlauben keine Umrechnung in kW. Für einen unabhängigen Vergleich liefert der externe Zigbee-Zähler rund 0,037 kW (37 W).
 
@@ -133,4 +137,4 @@ Die Matrix enthält kein eindeutiges Filterbit für ERS 1. H119 ist das Interval
 | Eine Nummer fehlt und die andere liefert keinen Treffer | Unbekannt | leer |
 | Keine Nummer verfügbar | Nicht verfügbar | leer |
 
-Der Taster „Alarm Filterwechsel zurücksetzen“ bietet die HA-Aktion „Drücken“ an. H22 ist laut [NIBE, Seite 11](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=11) ein allgemeiner Alarmreset. Ein eigenes Register nur für die ERS-Filterwartung ist in der Matrix nicht vorhanden. Vor den beiden Schreibvorgängen 0 und 1 liest die Integration jeweils beide Alarmnummern erneut. Sie benötigt mindestens einmal 222 und sonst nur 0 oder 222. Ein anderer Code oder ein unvollständiges Wertepaar sperrt den Reset. Verdeckte oder zeitgleich neu auftretende Alarme sind möglich. Vorher am Regler prüfen. Der Taster verändert H119 nicht. Die Wirkung ist beim nächsten Filterwechsel zu prüfen. Die [Prüfliste](KNOWN_ISSUES.md) enthält das Messprotokoll.
+Der Taster „Alarm Filterwechsel zurücksetzen“ bietet die HA-Aktion „Drücken“ an. H22 ist laut [NIBE, Seite 11](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=11) ein allgemeiner Alarmreset. Ein eigenes Register nur für die ERS-Filterwartung ist in der Matrix nicht vorhanden. Vor den beiden Schreibvorgängen 0 und 1 liest die Integration jeweils beide Alarmnummern erneut. Sie benötigt mindestens einmal 222 und sonst nur 0 oder 222. Ein anderer Code oder ein unvollständiges Wertepaar sperrt den Reset. Verdeckte oder zeitgleich neu auftretende Alarme sind möglich. Vorher am Regler prüfen. Der Taster verändert H119 nicht. Der geprüfte Funktionsumfang bleibt in der Nutzungsphase unverändert. Die [Prüfliste](KNOWN_ISSUES.md) enthält das Messprotokoll.

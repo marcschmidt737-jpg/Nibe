@@ -90,7 +90,7 @@ DHW_TEMPERATURES = tuple(
     _holding(
         f"dhw_{phase}_{level}", base + offset, f"{label} BW {title} Temperatur",
         f"BW {name} {label}", DeviceKey.VVM, "s16", 10, "°C", "temperature",
-        verification="probable", invalid_raw_values=(-32768, 32767),
+        verification="confirmed", invalid_raw_values=(-32768, 32767),
     )
     for phase, base, label in (("start", 58, "Starttemperatur"), ("stop", 62, "Stopptemperatur"))
     for offset, (level, name, title) in enumerate((
@@ -102,11 +102,15 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     *DHW_TEMPERATURES,
     _input("gp6_status", 2128, "VvmGP6Status", "GP6 Pumpenstatus (Rohwert)", DeviceKey.VVM, "u8",
            state_class=None, diagnostic=True, invalid_raw_values=(255,),
-           note="NIBE S-Series V1.1 lists a status. No percentage scale confirmed."),
+           note="NIBE S-Series V1.1 lists a status. Unavailable on the tested VVM S320. No alternative status source confirmed."),
     _input("eb101_type", 1452, "Wärmepumpentyp (EB101)", "Wärmepumpentyp (EB101) Rohwert",
-           DeviceKey.F2050, "u8", state_class=None, diagnostic=True, invalid_raw_values=(255,)),
+           DeviceKey.F2050, "u8", state_class=None, verification="confirmed",
+           note="Code 21 observed on the installed air-to-water unit. Device information only.",
+           invalid_raw_values=(255,)),
     _input("eb101_size", 1453, "Verdichtergröße (EB101)", "Verdichtergröße (EB101) Rohwert",
-           DeviceKey.F2050, "u8", state_class=None, diagnostic=True, invalid_raw_values=(255,)),
+           DeviceKey.F2050, "u8", state_class=None, diagnostic=True, verification="confirmed",
+           note="Code 6 confirmed on the F2050-6. Variant 10 still needs a field check.",
+           invalid_raw_values=(255,)),
     # VVM S320 and shared controller values.
     _input("bt1_outdoor", 1, "Aktuelle Außenlufttemperatur (BT1)", "BT1 Außentemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature", invalid_raw_values=(-32768, 32767)),
     _input("bt2_supply", 5, "Vorlauf (BT2)", "BT2 Vorlauftemperatur Heizkreis", DeviceKey.VVM, "s16", 10, "°C", "temperature", invalid_raw_values=(-32768, 32767)),
@@ -135,7 +139,7 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     _holding("design_outdoor_temperature", 140, "Dimensionierte Außenlufttemperatur", "NAT / Norm Außentemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
     _holding("delta_t_nat", 141, "Delta-T für NAT", "NAT / Delta T", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
     # Room influence for climate system 1. Manual heating is observation only.
-    _holding("room_influence", 202, "Raumfühler Klimatisierungssystem 1 verwenden", "Raumeinfluss aktiv", DeviceKey.VVM, "u8", device_class="enum", state_class=None, diagnostic=True, verification="probable", invalid_raw_values=(255,)),
+    _holding("room_influence", 202, "Raumfühler Klimatisierungssystem 1 verwenden", "Raumeinfluss aktiv", DeviceKey.VVM, "u8", device_class="enum", state_class=None, verification="confirmed", invalid_raw_values=(255,)),
     _holding("room_target", 206, "Raumfühler Sollwert Klimatisierungssystem 1", "Raumtemperatur Soll", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
     _holding("room_factor", 210, "Raumfühler Faktor Klimatisierungssystem 1", "Raumeinfluss Faktor", DeviceKey.VVM, "u8", 10, diagnostic=True, verification="probable", invalid_raw_values=(255,)),
     _holding("manual_heating_allowed", 181, "Heizung zulassen", "Heizfreigabe manuell", DeviceKey.VVM, "u8", state_class=None, invalid_raw_values=(255,)),
@@ -158,7 +162,7 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     _input("total_thermal_dhw", 1575, "Brauchwasser, einschl. interner ZH", "Energy log - Energie Brauchwasser gesamt", DeviceKey.F2050, "u32", 10, "kWh", "energy", "total_increasing", verification="confirmed", note="NIBE Modbus S-Series identifies cumulative flow measurement for hot water including additional heat. Verify the counter against the VVM display.", invalid_raw_values=(0xFFFFFFFF,)),
     _input("total_thermal_heating", 1577, "Heizung, einschl. interner ZH", "Energy log - Energie Heizung gesamt", DeviceKey.F2050, "u32", 10, "kWh", "energy", "total_increasing", verification="confirmed", note="NIBE Modbus S-Series identifies cumulative flow measurement including additional heat. Verify the exact heating scope against the VVM display.", invalid_raw_values=(0xFFFFFFFF,)),
     _input("total_energy_eme20", 2180, "Gesamtenergie", "Energy log - Energie durch PV erzeugt", DeviceKey.F2050, "s32", 10, "kWh", "energy", "total_increasing", verification="confirmed", note="PV-related heat meter according to operator history on this installation. Excluded from COP calculations.", invalid_raw_values=(-2147483648,)),
-    # ERS settings have a single editable entity each. Bypass remains read-only.
+    # ERS settings have a single editable entity each.
     *tuple(
         _holding(f"ers_exhaust_stage_{stage}", address, f"Abluftventilator Drehzahl {stage} (ERS 1)", f"Abluft Stufe {stage} Sollwert", DeviceKey.ERS, "u8", 1, "%", "speed", verification="confirmed", note="Read and write tested on the installed ERS.")
         for stage, address in ((4, 1021), (3, 1022), (2, 1023), (1, 1024))
@@ -188,7 +192,7 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     _input("condenser_pressure", 1801, "Druckgeber, Kondensator (EB101-BP4)", "BP4 Kondensatordruck", DeviceKey.F2050, "s16", 10, "bar", "pressure", verification="confirmed"),
     _input("compressor_frequency", 1803, "Aktuelle Verdichterfrequenz (EB101)", "Verdichter Frequenz aktuell", DeviceKey.F2050, "s16", 10, "Hz", "frequency", verification="probable", invalid_raw_values=(-32768, 32767)),
     _input("compressor_frequency_requested", 1854, "Angeforderte Verdichterfrequenz (EB101)", "Verdichter Frequenz angefordert", DeviceKey.F2050, "u8", 1, "Hz", "frequency", verification="confirmed"),
-    _input("defrost_raw", 1805, "Enteisung (EB101)", "Abtauung Detail", DeviceKey.F2050, "u8", device_class="enum", state_class=None, diagnostic=True, verification="confirmed", note="0=off, 1=active, 2=passive."),
+    _input("defrost_raw", 1805, "Enteisung (EB101)", "Abtauung Detail", DeviceKey.F2050, "u8", device_class="enum", state_class=None, diagnostic=True, verification="probable", note="0=off, 1=active, 2=passive per NIBE. Field verification of the detailed modes pending."),
     _input("compressor_power_eb101", 1806, "Leistung (EB101-EP14)", "Aktuelle thermische Leistung", DeviceKey.F2050, "u8", 1, "kW", "power", verification="confirmed", note="Current COP verified on this installation.", invalid_raw_values=(255,)),
     _input("dhw_diverter_qn10", 2196, "Umschaltventil Brauchwasser (QN10)", "Umschaltventil", DeviceKey.VVM, "u8", device_class="enum", state_class=None, verification="confirmed", note="QN10 verified on site. 0=heating, 1=domestic hot water.", invalid_raw_values=(255,)),
 
@@ -228,6 +232,7 @@ NUMBER_KEYS = (
 
 # Keep these readings in the coordinator for their own controls, without
 # creating parallel sensor entities for the same values.
+DEVICE_INFO_ONLY_KEYS = frozenset({"eb101_type"})
 CONTROL_ONLY_KEYS = frozenset({
     "extra_dhw_switch", "pv_heating_influence", "pv_dhw_influence",
     "manual_heating_allowed", "operating_mode_external", "operating_mode",

@@ -93,7 +93,9 @@ def dhw_bounds(address: int, values: Mapping[int, int]) -> tuple[int, int]:
             high = min(high, values[upper] - gap)
         elif address == upper:
             low = max(low, values[lower] + gap)
-    return low, high
+    # Keep fractional values read from older configurations intact. Round
+    # only the allowed write interval inward to whole degrees.
+    return ((low + 9) // 10) * 10, (high // 10) * 10
 
 
 def setting_raw_value(spec: RegisterSpec, value: float) -> int:
@@ -112,6 +114,8 @@ def setting_raw_value(spec: RegisterSpec, value: float) -> int:
         raise HomeAssistantError("Wert außerhalb des zulässigen NIBE-Einstellbereichs.")
     scaled = value * spec.divisor
     raw = round(scaled)
+    if spec.address in DHW_ADDRESSES and raw % spec.divisor:
+        raise HomeAssistantError("Brauchwassertemperaturen nur in ganzen Grad eingeben.")
     if not math.isclose(scaled, raw, rel_tol=0, abs_tol=1e-8):
         raise HomeAssistantError("Ungültige Schrittweite für diese NIBE-Einstellung.")
     return raw
@@ -371,6 +375,8 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
             raise HomeAssistantError(f"Writing NIBE holding register {address} is disabled")
         if type(value) is not int:
             raise HomeAssistantError("NIBE controls require an integer")
+        if address in DHW_ADDRESSES and value % CONTROL_REGISTERS[address].divisor:
+            raise HomeAssistantError("Brauchwassertemperaturen nur in ganzen Grad eingeben.")
         if address in CONTROL_MODES:
             if value not in CONTROL_MODES[address]:
                 raise HomeAssistantError(f"Invalid NIBE mode {value} for register {address}")
