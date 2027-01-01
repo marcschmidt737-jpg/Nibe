@@ -5,12 +5,13 @@ from __future__ import annotations
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .coordinator import CONTROL_WRITE_RANGES, NibeCoordinator, setting_raw_value
+from .coordinator import CONTROL_WRITE_RANGES, DHW_ADDRESSES, NibeCoordinator, dhw_bounds, setting_raw_value
 from .entity import NibeEntity
-from .registers import NUMBER_KEYS, REGISTERS_BY_KEY, RegisterSpec
+from .registers import DHW_TEMPERATURES, NUMBER_KEYS, REGISTERS_BY_KEY, RegisterSpec
 
 
 async def async_setup_entry(
@@ -30,6 +31,7 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_mode = NumberMode.BOX
+    _attr_icon = None
 
     def __init__(self, coordinator: NibeCoordinator, spec: RegisterSpec) -> None:
         super().__init__(coordinator, spec)
@@ -43,8 +45,49 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
             self._attr_icon = "mdi:chart-line"
         elif spec.key == "heating_curve_offset":
             self._attr_icon = "mdi:plus-minus"
-        elif spec.key in {"design_outdoor_temperature", "delta_t_nat"}:
+        elif spec.unit == "°C":
             self._attr_icon = "mdi:thermometer"
+
+    @property
+    def _bounds(self) -> tuple[float, float] | None:
+        if self.spec.address not in DHW_ADDRESSES:
+            return self._attr_native_min_value, self._attr_native_max_value
+        values = {}
+        for spec in DHW_TEMPERATURES:
+            value = self.value_for(spec.key)
+            if value is None or not 5 <= value <= 70:
+                return None
+            values[spec.address] = round(value * spec.divisor)
+        low, high = dhw_bounds(self.spec.address, values)
+        return (low / 10, high / 10) if low <= high else None
+
+    @property
+    def native_min_value(self) -> float:
+        bounds = self._bounds
+        return bounds[0] if bounds else self._attr_native_min_value
+
+    @property
+    def native_max_value(self) -> float:
+        bounds = self._bounds
+        return bounds[1] if bounds else self._attr_native_max_value
+
+    @property
+    def editable(self) -> bool:
+        if not self.available or self.native_value is None or self._bounds is None:
+            return False
+        if self.spec.key == "room_target":
+            return self.value_for("room_influence") == 1 and self.value_for("room_sensor_1_1") is not None
+        return True
+
+    @property
+    def icon(self) -> str | None:
+        if self.spec.key == "room_target" and not self.editable:
+            return "mdi:lock"
+        return self._attr_icon
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        return {**super().extra_state_attributes, "editable": self.editable}
 
     @property
     def native_value(self) -> float | None:
@@ -53,12 +96,17 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
         if reading is None or reading.error or reading.value is None:
             return None
         value = float(reading.value)
+        if self.spec.key == "room_target":
+            # A pre-existing controller value can lie outside our write limits.
+            return value if 5 <= value <= 30 else None
         if not self._attr_native_min_value <= value <= self._attr_native_max_value:
             return None
         return value
 
     async def async_set_native_value(self, value: float) -> None:
         """Scale only after checking the exposed limits and step."""
+        if self.spec.key == "room_target" and not self.editable:
+            raise HomeAssistantError("Zuerst Heizen mit gültigem Raumfühler und Raumeinfluss wählen.")
         await self.coordinator.async_write_control_register(
             self.spec.address, setting_raw_value(self.spec, value)
         )

@@ -117,17 +117,16 @@ class NibeRoomThermostat(NibeLocalEntity, ClimateEntity):
         await self.async_set_hvac_mode(HVACMode.HEAT)
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
-        """A combined heat command verifies the new target before enabling it."""
+        """Changing a target must never implicitly enable room influence."""
         async with self._command_lock:
             self._check_room_control()
-            if kwargs.get(ATTR_HVAC_MODE, self.hvac_mode) != HVACMode.HEAT:
+            if (
+                self.hvac_mode != HVACMode.HEAT
+                or kwargs.get(ATTR_HVAC_MODE, self.hvac_mode) != HVACMode.HEAT
+            ):
                 raise HomeAssistantError("Zum Ändern der Raumtemperatur zuerst Heizen wählen.")
             raw = setting_raw_value(ROOM_TARGET, kwargs.get(ATTR_TEMPERATURE))
-            enable = self.hvac_mode == HVACMode.AUTO
             await self.coordinator.async_write_control_register(ROOM_TARGET.address, raw)
-            if enable:
-                self._check_room_control()
-                await self.coordinator.async_write_control_register(ROOM_INFLUENCE.address, 1)
 
 
 class NibeVentilation(NibeModeEntity, ClimateEntity):
@@ -147,8 +146,8 @@ class NibeVentilation(NibeModeEntity, ClimateEntity):
 
     @property
     def native_current_temperature(self) -> float | None:
-        """Extract air at BT20 is the available indoor air measurement."""
-        return self.value_for("ers_exhaust_air")
+        """BT22 measures supply air downstream of the heat exchanger."""
+        return self.value_for("ers_supply_air")
 
     @property
     def fan_mode(self) -> str | None:

@@ -194,7 +194,28 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 ## Projektregeln ab v0.9.0
 
 - Quellcode öffentlich einsehbar, Testbetrieb nach persönlicher schriftlicher Einladung gemäß [Lizenz](LICENSE). Vorschläge und Pull Requests sind willkommen. Die Projektpflege bleibt beim Inhaber.
-- Bis zum ausdrücklich freigegebenen Release Candidate steigt ausschließlich die letzte Stelle der Version 0.9.x. Die nächste Integrationsversion ist 0.9.1. Diese Dokumentationsänderung lässt das Manifest unverändert.
+- Bis zum ausdrücklich freigegebenen Release Candidate steigt ausschließlich die letzte Stelle der Version 0.9.x.
+
+## v0.9.1 — Raumregelung, Brauchwassertemperaturen und Zuluft
+
+### VVM S320
+
+- „Raumtemperatur Soll“ zeigt den gelesenen Wert H206 auch in Auto. Änderungen über Thermostat und Zahlenfeld sind bei aktivem Raumeinfluss von 16,0 bis 25,0 °C möglich. Die Integration liest H202 vor dem Schreiben erneut. Ein Temperaturbefehl schaltet den Modus nicht um. Die Diagnose zeigt „Raumeinfluss aktiv“ und „Raumeinfluss Faktor“.
+- Die Geräteansicht zeigt im gesperrten Zustand ein Schloss. Die [optionale Dashboard-Karte](README.md#thermostat-water-heater-and-ventilation) zeigt das Feld in Auto ausgegraut an.
+- Sechs Eingabefelder für Start und Stopp der Brauchwasserstufen Niedrig, Normal und Hoch zeigen die gelesenen Temperaturen. Bei einer Änderung prüft die Integration die Nachbarwerte und liest den geschriebenen Wert zurück. Der [Prüfplan](KNOWN_ISSUES.md) enthält die noch offenen Grenzfälle.
+- „Mehr Brauchwasser“ steht unter Steuerung. BT1, BT2, BT3, BT5, GP1, beide NAT-Felder und die aktuelle elektrische Leistung der Inneneinheit haben die neuen Anzeigenamen. „BT2/BT3 Spreizung“ zeigt den vorzeichenrichtigen Unterschied zwischen Vor- und Rücklauf.
+- „Alarm“ zeigt bei 0 „nein“, bei 221 „Niederdruckalarm (221)“ und sonst die gemeldete Nummer. Die Diagnose enthält den GP6-Status I2128 zur Prüfung der möglichen Drehzahlanzeige.
+
+### ERS10-400
+
+- Die Klimaentität zeigt die Zuluft nach dem Wärmetauscher (BT22). BT20 bleibt für die Wärmerückgewinnung erhalten. „Alarm Filterwechsel“ erhält das Attribut `Wartung`.
+- „Bypasstemperatur“ ersetzt den H1044-Sensor durch ein Eingabefeld unter Konfiguration. Der Bereich beträgt 2 bis 10 °C. Vorhandene Verweise auf den Sensor müssen auf die neue Zahleneingabe umgestellt werden.
+
+### F2050
+
+- „COP aktuell“ zeigt bei Null „inaktiv“. Fehlerhafte Eingänge bleiben unverfügbar. Für Vorlagen liefert `cop_numeric` den berechneten Wert oder null. Die gemischte Anzeige liefert keine neuen numerischen Langzeitstatistiken. „COP Langzeit“ bleibt unverändert.
+- „Abtauung Detail“ unterscheidet inaktiv, aktive und passive Abtauung. Der Binärsensor bleibt erhalten. Bei Alarm und Abtauung steht der ursprüngliche Code in `raw_value`.
+- Die Diagnose enthält die Rohwerte für Wärmepumpentyp und Verdichtergröße. Eine Zuordnung zur Geräteleistung in kW steht noch aus.
 
 ## Geplante nächste Schritte
 

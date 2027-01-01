@@ -36,13 +36,21 @@ from .modbus import (
     decode_words,
     read_block,
 )
-from .registers import CURVE_LIMITS, CURVE_POINTS, REGISTERS, RegisterSpec
+from .registers import CURVE_LIMITS, CURVE_POINTS, DHW_TEMPERATURES, REGISTERS, RegisterSpec
 
 LOGGER = logging.getLogger(__name__)
 READ_PLAN = build_read_plan(REGISTERS) + build_read_plan(CURVE_LIMITS)
 CUSTOM_CURVE_PLAN = build_read_plan(CURVE_POINTS)
 ALARM_RESET_REGISTER = 22
 CONTROL_MODES = {56: HOT_WATER_MODES, 104: VENTILATION_MODES}
+DHW_ADDRESSES = frozenset(spec.address for spec in DHW_TEMPERATURES)
+# (lower, upper, minimum gap in tenths). The observed normal stop must
+# exceed the low stop by more than 1 °C. Never adjust a neighbour implicitly.
+DHW_LIMITS = (
+    (60, 59, 1), (59, 58, 1),
+    (64, 63, 11), (63, 62, 1), (64, 62, 10),
+    (60, 64, 1), (59, 63, 1), (58, 62, 1),
+)
 # Bounds are in signed raw register units, before applying the CSV divisor.
 CONTROL_WRITE_RANGES = {
     26: (0, 15),
@@ -51,7 +59,7 @@ CONTROL_WRITE_RANGES = {
     140: (-400, 200),
     141: (10, 250),
     202: (0, 1),
-    206: (50, 300),
+    206: (160, 250),
     697: (1, 1),
     1069: (0, 1),
     1070: (0, 1),
@@ -65,6 +73,8 @@ CONTROL_WRITE_RANGES = {
     1040: (0, 100),
     1041: (0, 100),
     1042: (1, 100),
+    1044: (2, 10),
+    **{address: (50, 700) for address in DHW_ADDRESSES},
 }
 CONTROL_REGISTERS: dict[int, RegisterSpec] = {
     spec.address: spec
@@ -73,6 +83,17 @@ CONTROL_REGISTERS: dict[int, RegisterSpec] = {
     and spec.device in (DeviceKey.VVM, DeviceKey.ERS)
     and (spec.address in CONTROL_WRITE_RANGES or spec.address in CONTROL_MODES)
 }
+
+
+def dhw_bounds(address: int, values: Mapping[int, int]) -> tuple[int, int]:
+    """Constrain one setting using actual adjacent temperatures in tenths."""
+    low, high = CONTROL_WRITE_RANGES[address]
+    for lower, upper, gap in DHW_LIMITS:
+        if address == lower:
+            high = min(high, values[upper] - gap)
+        elif address == upper:
+            low = max(low, values[lower] + gap)
+    return low, high
 
 
 def setting_raw_value(spec: RegisterSpec, value: float) -> int:
@@ -363,8 +384,32 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
         # A selector and its climate/boiler counterpart can target the same
         # address. Never interleave a second write with the first readback.
         async with self._control_lock:
+            if address in DHW_ADDRESSES or address == 206:
+                await self._async_check_temperatures(address, value)
             await self._async_write_and_verify(CONTROL_REGISTERS[address], value)
         await self.async_request_refresh()
+
+    async def _async_check_temperatures(self, address: int, value: int) -> None:
+        """Check live dependencies inside the write lock, even on service calls."""
+        try:
+            if address == 206:
+                if tuple(await self.unit.read_holding_registers(202, 1)) != (1,):
+                    raise HomeAssistantError("Raumtemperatur Soll ist ohne Raumeinfluss gesperrt.")
+                return
+            values = {}
+            for base in (58, 62):
+                words = await self.unit.read_holding_registers(base, 3)
+                if len(words) != 3 or any(type(w) is not int or not 50 <= w <= 700 for w in words):
+                    raise HomeAssistantError("Ungültige Brauchwassertemperaturen. Änderung gesperrt.")
+                values.update(enumerate(words, base))
+        except (ModbusError, OSError, TimeoutError) as err:
+            raise HomeAssistantError("NIBE konnte die Freigabe nicht prüfen.") from err
+        low, high = dhw_bounds(address, values)
+        if not low <= value <= high:
+            raise HomeAssistantError(
+                f"Brauchwasser H{address} muss zu den anderen Stufen passen "
+                f"({low / 10:.1f} bis {high / 10:.1f} °C)."
+            )
 
     async def _async_write_and_verify(self, spec: RegisterSpec, value: int) -> None:
         """Perform one previously validated write and verify its raw value."""

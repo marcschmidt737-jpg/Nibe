@@ -85,21 +85,42 @@ def _holding(
     )
 
 
+# H61 belongs to a different function. Keep it outside both triples.
+DHW_TEMPERATURES = tuple(
+    _holding(
+        f"dhw_{phase}_{level}", base + offset, f"{label} BW {title} Temperatur",
+        f"BW {name} {label}", DeviceKey.VVM, "s16", 10, "°C", "temperature",
+        verification="probable", invalid_raw_values=(-32768, 32767),
+    )
+    for phase, base, label in (("start", 58, "Starttemperatur"), ("stop", 62, "Stopptemperatur"))
+    for offset, (level, name, title) in enumerate((
+        ("high", "Hoch", "hohe"), ("normal", "Normal", "normale"), ("low", "Niedrig", "niedrige")
+    ))
+)
+
 REGISTERS: tuple[RegisterSpec, ...] = (
+    *DHW_TEMPERATURES,
+    _input("gp6_status", 2128, "VvmGP6Status", "GP6 Pumpenstatus (Rohwert)", DeviceKey.VVM, "u8",
+           state_class=None, diagnostic=True, invalid_raw_values=(255,),
+           note="NIBE S-Series V1.1 lists a status. No percentage scale confirmed."),
+    _input("eb101_type", 1452, "Wärmepumpentyp (EB101)", "Wärmepumpentyp (EB101) Rohwert",
+           DeviceKey.F2050, "u8", state_class=None, diagnostic=True, invalid_raw_values=(255,)),
+    _input("eb101_size", 1453, "Verdichtergröße (EB101)", "Verdichtergröße (EB101) Rohwert",
+           DeviceKey.F2050, "u8", state_class=None, diagnostic=True, invalid_raw_values=(255,)),
     # VVM S320 and shared controller values.
     _input("bt1_outdoor", 1, "Aktuelle Außenlufttemperatur (BT1)", "BT1 Außentemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature", invalid_raw_values=(-32768, 32767)),
-    _input("bt2_supply", 5, "Vorlauf (BT2)", "BT2 Vorlauftemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature"),
-    _input("bt3_return", 7, "Rücklauf (BT3)", "BT3 Rücklauftemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature"),
+    _input("bt2_supply", 5, "Vorlauf (BT2)", "BT2 Vorlauftemperatur Heizkreis", DeviceKey.VVM, "s16", 10, "°C", "temperature", invalid_raw_values=(-32768, 32767)),
+    _input("bt3_return", 7, "Rücklauf (BT3)", "BT3 Rücklauftemperatur Heizkreis", DeviceKey.VVM, "s16", 10, "°C", "temperature", invalid_raw_values=(-32768, 32767)),
     _input("bt7_hot_water_top", 8, "Brauchwasser, oben (BT7)", "BT7 Brauchwasser Oben", DeviceKey.VVM, "s16", 10, "°C", "temperature", invalid_raw_values=(-32768, 32767)),
     _input("bt6_hot_water_charge", 9, "Brauchwasserbereitung (BT6)", "BT6 Brauchwasser Ladung", DeviceKey.VVM, "s16", 10, "°C", "temperature"),
-    _input("bt5_hot_water_start", 2014, "Brauchwasser Start (BT5)", "BT5 Brauchwasserstart", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
+    _input("bt5_hot_water_start", 2014, "Brauchwasser Start (BT5)", "BT5 Brauchwasser Start", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
     _input("room_sensor_1_1", 26, "Roomsensor 1-1", "BT50 Raumtemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="confirmed", note="BT50 for climate system 1 verified on site.", invalid_raw_values=(-32768, 32767)),
-    _input("damped_outdoor_temperature", 37, "Mittlere Temperatur (BT1)", "BT1 Gedämpfte Außentemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", note="Matrix title is mean BT1 temperature; displayed as the damped outdoor temperature. Confirm against VVM S320 operating information."),
+    _input("damped_outdoor_temperature", 37, "Mittlere Temperatur (BT1)", "BT1 Außentemperatur gedämpft", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", note="Matrix title is mean BT1 temperature; displayed as the damped outdoor temperature. Confirm against VVM S320 operating information."),
     _input("flow_bf1", 40, "Volumenstrommesser (BF1)", "BF1 Volumenstromsensor", DeviceKey.VVM, "s16", 10, "L/min", "volume_flow_rate", verification="probable", invalid_raw_values=(-32768,)),
-    _input("supply_target", 1017, "Berechneter Vorlauf Klimatisierungssystem 1", "Vorlauftemperatur Soll", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768,)),
+    _input("supply_target", 1017, "Berechneter Vorlauf Klimatisierungssystem 1", "BT2 Vorlauftemperatur Heizkreis Soll", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768,)),
     _input("frost_protection", 1018, "Frostschutz Status", "Frostschutz Status", DeviceKey.VVM, "u16", device_class="enum", state_class=None, verification="probable", invalid_raw_values=(65535,)),
     _input("extra_dhw_active", 1078, "Mehr Brauchwasser Status", "Mehr Brauchwasser Status", DeviceKey.VVM, "u8", state_class=None, verification="confirmed", note="0=Aus, 1=Ein. Separate from the one-shot command on holding 697.", invalid_raw_values=(255,)),
-    _input("pump_speed_gp1", 1102, "Drehzahl Heizungsumwälzpumpe (GP1)", "Drehzahl GP1", DeviceKey.VVM, "u8", 1, "%", verification="probable", note="Heating medium pump GP1 on the main controller.", invalid_raw_values=tuple(range(101, 256))),
+    _input("pump_speed_gp1", 1102, "Drehzahl Heizungsumwälzpumpe (GP1)", "GP1 Umwälzpumpe Drehzahl", DeviceKey.VVM, "u8", 1, "%", verification="probable", note="Heating medium pump GP1 on the main controller.", invalid_raw_values=tuple(range(101, 256))),
     _input("max_compressor_frequency_heating", 141, "Max. Verdichterfrequenz, Erwärmung", "Verdichterstatus", DeviceKey.F2050, "u16", 100, state_class=None, verification="probable", note="Heating frequency limit divided by 100. For ambiguous values use actual compressor frequency I1803. Check against controller.", invalid_raw_values=(65535,)),
     _holding("degree_minutes", 11, "Gradminuten", "Gradminuten", DeviceKey.VVM, "s32", 10, "GM", verification="confirmed", note="Live test with little word order: -105.2 GM."),
     _holding("heating_curve", 26, "Heizkurve Klimatisierungssystem 1", "Heizkurve", DeviceKey.VVM, "s8", verification="probable"),
@@ -111,24 +132,24 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     _holding("pv_heating_influence", 1069, "PV-Modul beeinflusst Erwärmung (EME)", "PV für Heizung aktiv", DeviceKey.VVM, "u8", state_class=None, verification="probable", note="CSV range 0–1 and user requested 0=off / 1=on. Only values 0 and 1 are writable."),
     _holding("pv_dhw_influence", 1070, "PV-Modul beeinflusst Brauchwasser (EME)", "PV für Brauchwasser aktiv", DeviceKey.VVM, "u8", state_class=None, verification="probable", note="CSV range 0–1 and user requested 0=off / 1=on. Only values 0 and 1 are writable."),
     _holding("ventilation_mode", 104, "Ventilationsmodus", "Ventilationsmodus", DeviceKey.ERS, "u8", 1, None, "enum", None, verification="confirmed", note="Live-tested by the user: 0=Normal, 1=Stufe 1, 2=Stufe 2, 3=Stufe 3, 4=Stufe 4."),
-    _holding("design_outdoor_temperature", 140, "Dimensionierte Außenlufttemperatur", "NAT / Dimensionierte Außenlufttemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
-    _holding("delta_t_nat", 141, "Delta-T für NAT", "Delta T NAT", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
+    _holding("design_outdoor_temperature", 140, "Dimensionierte Außenlufttemperatur", "NAT / Norm Außentemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
+    _holding("delta_t_nat", 141, "Delta-T für NAT", "NAT / Delta T", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
     # Room influence for climate system 1. Manual heating is observation only.
-    _holding("room_influence", 202, "Raumfühler Klimatisierungssystem 1 verwenden", "Raumeinfluss", DeviceKey.VVM, "u8", state_class=None, verification="probable", invalid_raw_values=(255,)),
-    _holding("room_target", 206, "Raumfühler Sollwert Klimatisierungssystem 1", "Raumsolltemperatur", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
-    _holding("room_factor", 210, "Raumfühler Faktor Klimatisierungssystem 1", "Raumfühlerfaktor", DeviceKey.VVM, "u8", 10, verification="probable", invalid_raw_values=(255,)),
+    _holding("room_influence", 202, "Raumfühler Klimatisierungssystem 1 verwenden", "Raumeinfluss aktiv", DeviceKey.VVM, "u8", device_class="enum", state_class=None, diagnostic=True, verification="probable", invalid_raw_values=(255,)),
+    _holding("room_target", 206, "Raumfühler Sollwert Klimatisierungssystem 1", "Raumtemperatur Soll", DeviceKey.VVM, "s16", 10, "°C", "temperature", verification="probable", invalid_raw_values=(-32768, 32767)),
+    _holding("room_factor", 210, "Raumfühler Faktor Klimatisierungssystem 1", "Raumeinfluss Faktor", DeviceKey.VVM, "u8", 10, diagnostic=True, verification="probable", invalid_raw_values=(255,)),
     _holding("manual_heating_allowed", 181, "Heizung zulassen", "Heizfreigabe manuell", DeviceKey.VVM, "u8", state_class=None, invalid_raw_values=(255,)),
     _holding("operating_mode_external", 237, "Betriebsmodus", "Betriebsmodus extern", DeviceKey.VVM, "u8", state_class=None, invalid_raw_values=(255,)),
     _holding("operating_mode", 2743, "Betriebsmodus", "Betriebsmodus", DeviceKey.VVM, "u8", state_class=None, invalid_raw_values=(255,)),
 
     # System alarm numbers are shared. Code 222 indicates the filter reminder on this installation.
-    _input("alarm_number", 1975, "Alarmnummer", "Alarmnummer", DeviceKey.VVM, "s16", state_class=None, diagnostic=True, verification="confirmed", invalid_raw_values=(-32768, -1)),
+    _input("alarm_number", 1975, "Alarmnummer", "Alarm", DeviceKey.VVM, "s16", state_class=None, verification="confirmed", invalid_raw_values=(-32768, -1)),
     _input("alarm_number_general", 1976, "Nicht modulspezifische Alarmnummern", "Alarmnummer ohne Modulbezug", DeviceKey.VVM, "s16", state_class=None, diagnostic=True, verification="confirmed", invalid_raw_values=(-32768, -1)),
 
     # ERS1/AZ30, confirmed by the operator to be the ERS10-400.
     _input("ers_exhaust_air", 19, "Abluft (AZ30-BT20)", "BT20 Ablufttemperatur", DeviceKey.ERS, "s16", 10, "°C", "temperature", verification="confirmed", invalid_raw_values=(-32768, 32767)),
     _input("ers_exhaust_air_out", 20, "Fortluft (AZ30-BT21)", "BT21 Fortlufttemperatur", DeviceKey.ERS, "s16", 10, "°C", "temperature", verification="confirmed"),
-    _input("ers_supply_air", 42, "Zuluft (AZ30-BT22)", "BT22 Zulufttemperatur", DeviceKey.ERS, "s16", 10, "°C", "temperature", verification="confirmed"),
+    _input("ers_supply_air", 42, "Zuluft (AZ30-BT22)", "BT22 Zulufttemperatur", DeviceKey.ERS, "s16", 10, "°C", "temperature", verification="confirmed", invalid_raw_values=(-32768, 32767)),
     _input("ers_outdoor_air", 107, "Außenlufttemperatur (AZ30-BT23)", "BT23 Außenlufttemperatur", DeviceKey.ERS, "s16", 10, "°C", "temperature", verification="confirmed"),
     _input("ers_exhaust_fan_speed", 2251, "ERS 1, Abluftventilatordrehzahl (GQ2)", "Leistung Abluftventilator", DeviceKey.ERS, "u8", 1, "%", "speed", verification="confirmed"),
     _input("ers_supply_fan_speed", 2252, "Fan speed ERS1 (GQ3)", "Leistung Zuluftventilator", DeviceKey.ERS, "u8", 1, "%", "speed", verification="confirmed"),
@@ -148,7 +169,7 @@ REGISTERS: tuple[RegisterSpec, ...] = (
         for stage, address in ((4, 1038), (3, 1039), (2, 1040), (1, 1041))
     ),
     _holding("ers_supply_stage_normal", 1042, "Zuluftventilator Drehzahl normal (ERS 1)", "Zuluft Normal Sollwert", DeviceKey.ERS, "u8", 1, "%", "speed", verification="confirmed", note="Read and write tested on the installed ERS."),
-    _holding("ers_bypass_temperature", 1044, "Bypasstemp. (ERS 1)", "H1044 Bypasstemperatur", DeviceKey.ERS, "u8", 1, "°C", "temperature", verification="confirmed", note="ERS S10 manual documents this as a bypass-at-excess-temperature setting (2–10 °C, default 4). Kept read-only by request."),
+    _holding("ers_bypass_temperature", 1044, "Bypasstemp. (ERS 1)", "Bypasstemperatur", DeviceKey.ERS, "u8", 1, "°C", "temperature", verification="confirmed", note="ERS S10 manual documents this as a bypass-at-excess-temperature setting (2–10 °C, default 4). Setting confirmed on site."),
 
     # NIBE controller totals displayed on the F2050 card.
     _input("total_production", 3821, "Gesamtproduktion", "Gesamtproduktion", DeviceKey.F2050, "u32", 10, "kWh", "energy", "total_increasing", verification="probable", note="Existing controller counter. Check the system boundary against the NIBE energy log.", invalid_raw_values=(0xFFFFFFFF,)),
@@ -167,7 +188,7 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     _input("condenser_pressure", 1801, "Druckgeber, Kondensator (EB101-BP4)", "BP4 Kondensatordruck", DeviceKey.F2050, "s16", 10, "bar", "pressure", verification="confirmed"),
     _input("compressor_frequency", 1803, "Aktuelle Verdichterfrequenz (EB101)", "Verdichter Frequenz aktuell", DeviceKey.F2050, "s16", 10, "Hz", "frequency", verification="probable", invalid_raw_values=(-32768, 32767)),
     _input("compressor_frequency_requested", 1854, "Angeforderte Verdichterfrequenz (EB101)", "Verdichter Frequenz angefordert", DeviceKey.F2050, "u8", 1, "Hz", "frequency", verification="confirmed"),
-    _input("defrost_raw", 1805, "Enteisung (EB101)", "Abtauung Rohzustand", DeviceKey.F2050, "u8", diagnostic=True, verification="confirmed", note="0=off, 1=active, 2=passive."),
+    _input("defrost_raw", 1805, "Enteisung (EB101)", "Abtauung Detail", DeviceKey.F2050, "u8", device_class="enum", state_class=None, diagnostic=True, verification="confirmed", note="0=off, 1=active, 2=passive."),
     _input("compressor_power_eb101", 1806, "Leistung (EB101-EP14)", "Aktuelle thermische Leistung", DeviceKey.F2050, "u8", 1, "kW", "power", verification="confirmed", note="Current COP verified on this installation.", invalid_raw_values=(255,)),
     _input("dhw_diverter_qn10", 2196, "Umschaltventil Brauchwasser (QN10)", "Umschaltventil", DeviceKey.VVM, "u8", device_class="enum", state_class=None, verification="confirmed", note="QN10 verified on site. 0=heating, 1=domestic hot water.", invalid_raw_values=(255,)),
 
@@ -177,7 +198,7 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     _input("energy_heat_consumed_last_hour", 2291, "Energieprotokoll – Energieverbrauch für Heizung in der letzten Stunde", "Energy log - Elektrische Energie Heizung letzte Stunde", DeviceKey.F2050, "u32", 100, "kWh", state_class=None, verification="probable", invalid_raw_values=(0xFFFFFFFF,)),
     _input("energy_dhw_consumed_last_hour", 2293, "Energieprotokoll – Energieverbrauch für Brauchwasser in der letzten Stunde", "Energy log - Elektrische Energie Warmwasser letzte Stunde", DeviceKey.F2050, "u32", 100, "kWh", state_class=None, verification="probable", invalid_raw_values=(0xFFFFFFFF,)),
     _input("energy_power_total_now", 2305, "Energieprotokoll – Tatsächlicher Energieverbrauch", "Aktuelle elektrische Leistung", DeviceKey.F2050, "u32", 100, "kW", "power", verification="confirmed", note="Current COP verified on this installation.", invalid_raw_values=(0xFFFFFFFF,)),
-    _input("energy_power_components_now", 2408, "Energieprotokoll – Tatsächlicher Energieverbrauch, Komponenten", "Elektrische Leistung Inneneinheit aktuell", DeviceKey.VVM, "u32", 100, "kW", "power", verification="confirmed", note="Live test confirmed this as the components sub-counter. It is not added to register 2305."),
+    _input("energy_power_components_now", 2408, "Energieprotokoll – Tatsächlicher Energieverbrauch, Komponenten", "Aktuelle elektrische Leistung Inneneinheit", DeviceKey.VVM, "u32", 100, "kW", "power", verification="confirmed", note="Live test confirmed this as the components sub-counter. It is not added to register 2305."),
 )
 
 # Read-only chart inputs. Keep the optional custom points in a separate
@@ -193,6 +214,9 @@ CURVE_POINTS = tuple(
 REGISTERS_BY_KEY = {spec.key: spec for spec in REGISTERS}
 
 NUMBER_KEYS = (
+    *(spec.key for spec in DHW_TEMPERATURES),
+    "room_target",
+    "ers_bypass_temperature",
     "filter_change_interval",
     "heating_curve",
     "heating_curve_offset",
@@ -206,6 +230,5 @@ NUMBER_KEYS = (
 # creating parallel sensor entities for the same values.
 CONTROL_ONLY_KEYS = frozenset({
     "extra_dhw_switch", "pv_heating_influence", "pv_dhw_influence",
-    "room_influence", "room_target", "room_factor",
     "manual_heating_allowed", "operating_mode_external", "operating_mode",
 })

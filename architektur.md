@@ -1,4 +1,4 @@
-# Architektur der NIBE-Integration v0.9.0
+# Architektur der NIBE-Integration v0.9.1
 
 ## Verbindung und Geräte
 
@@ -23,7 +23,7 @@ Jeder Eintrag enthält einen Coordinator in `runtime_data`. Die Plattformen teil
 
 ## Leseplan und Fehlerverhalten
 
-1. `REGISTERS` enthält 79 reguläre Quellen, darunter sechs für den Raumthermostat. `CURVE_LIMITS` ergänzt zwei Vorlaufgrenzen. Nur bei Kurve 0 folgt ein eigener Leseblock `CURVE_POINTS` mit den sieben Stützpunkten. H22 wird ausschließlich beim manuellen Filterreset angesprochen. Die [vollständige Matrix](registermatrix.csv) dient als Nachweis. Sie wird zur Laufzeit nicht geladen.
+1. `REGISTERS` enthält 88 reguläre Quellen, darunter sechs für den Raumthermostat. `CURVE_LIMITS` ergänzt zwei Vorlaufgrenzen. Nur bei Kurve 0 folgt ein eigener Leseblock `CURVE_POINTS` mit den sieben Stützpunkten. H22 wird ausschließlich beim manuellen Filterreset angesprochen. Die [vollständige Matrix](registermatrix.csv) dient als Nachweis. Sie wird zur Laufzeit nicht geladen.
 2. Der Leseplan sortiert nach Registertyp und Adresse. Benachbarte Wörter bilden Blöcke von höchstens 120 Wörtern. Zwischenräume werden übersprungen. 32-Bit-Werte belegen zwei Wörter.
 3. Der Coordinator liest alle 30 Sekunden. Er erhält die Rohwörter, bildet den vorzeichenrichtigen Zahlenwert und wendet erst dann den Divisor an. Bei 8-Bit-Werten zählt das niedrige Byte. Bei 32-Bit-Werten ist das niedrigere Wort zuerst die bestätigte Voreinstellung. [Hinweise zum Abfrageintervall](https://contributors.home-assistant.io/core/quality-scale/appropriate-polling/)
 4. Falsche Blocklängen und Übertragungsfehler betreffen den jeweiligen Block. Bekannte ungültige Rohwerte sperren die einzelne Quelle. Wenn kein Block erfolgreich ist, meldet der Coordinator `UpdateFailed`. Die nächste Abfrage nutzt wieder die gemeinsame Modbus-Unit.
@@ -49,22 +49,26 @@ VVM und ERS stellen die nachfolgenden Einstellungen unabhängig von der Diagnose
 | --- | --- | --- |
 | VVM S320 | 26 Heizkurve, 30 Heizkurve Offset | 0 bis 15 und −10 bis +10 |
 | VVM S320 | 56 Warmwasserkomfort über Boiler und Auswahl | 0 Niedrig, 1 Mittel, 2 Hoch, 4 Smart Control |
-| VVM S320 | 140 NAT und 141 Delta T NAT | −40,0 bis +20,0 °C und 1,0 bis 25,0 °C, jeweils Schritt 0,1 °C |
-| VVM S320 | 202 Raumeinfluss und 206 Raumsollwert | 0 oder 1 und 5,0 bis 30,0 °C in Schritten von 0,1 °C |
+| VVM S320 | 58–60 Start und 62–64 Stopp für Brauchwasser | 5,0 bis 70,0 °C in Zehntelgrad, abhängig von den Nachbarstufen |
+| VVM S320 | 140 NAT / Norm Außentemperatur und 141 NAT / Delta T | −40,0 bis +20,0 °C und 1,0 bis 25,0 °C, jeweils Schritt 0,1 °C |
+| VVM S320 | 202 Raumeinfluss und 206 Raumsollwert | 0 oder 1 und bei aktivem Raumeinfluss 16,0 bis 25,0 °C in Schritten von 0,1 °C |
 | VVM S320 | 697 Mehr Brauchwasser | Einmalig 1 pro Tastendruck. H225 ist die nur lesbare Restdauer. |
 | VVM S320 | 1069 und 1070 PV-Einfluss | 0 oder 1 |
 | ERS10-400 | 104 Ventilationsstufe | 0 Normal, 1 bis 4 für Stufe 1 bis 4 |
+| ERS10-400 | 1044 Bypasstemperatur | 2 bis 10 °C in ganzen Grad |
 | ERS10-400 | 119 Filterintervall | 1–24 Monate |
 | ERS10-400 | 1021–1024 und 1038–1041 | 0–100 % für Stufe 4 bis 1 in absteigender Reihenfolge |
 | ERS10-400 | 1025 und 1042 | 1–100 % für Normalbetrieb |
 
 Jede Einstellung belegt ein Wort. Die Grenzen in `CONTROL_WRITE_RANGES` beziehen sich auf die ganzzahligen Rohwerte. `setting_raw_value` prüft Bereich und Schrittweite vor der Umrechnung. Ein angezeigter Wert von −17,4 °C an H140 ergibt −174, übermittelt als `0xFF52`. H30 nutzt weiterhin das niederwertige Byte mit Vorzeichen. Der Controllerzugriff hält Schreibbefehl und Rücklesen zusammen, auch wenn zwei Bedienelemente gleichzeitig dasselbe Register adressieren. Nach erfolgreicher Prüfung fordert die Integration eine Aktualisierung an. Sie wiederholt keine Befehle. Bei Abweichungen vor einer erneuten Bedienung zuerst am Gerät nachsehen. Einrichtung, Polling, Neustart und Änderung der Optionen senden keine Schreibbefehle.
 
+Die sechs BW-Felder berechnen ihre Grenzen aus den letzten gültigen Werten. Vor dem Schreiben prüft der Coordinator beide Dreiergruppen unter derselben Sperre wie den Schreibbefehl. H61 bleibt außen vor. Ungültige Werte oder unvollständige Antworten verhindern das Schreiben. Die Integration passt keine zweite Stufe an. Die [Registerübersicht](registeruebersicht.md) beschreibt die vorläufigen Grenzen.
+
 ### Raumthermostat, Boiler und Lüftung
 
-- Die [Klimaentität](https://contributors.home-assistant.io/core/entities/climate/) der VVM liest BT50 an I26. H202 = 0 entspricht Auto mit Heizkurve. H202 = 1 entspricht Heizen mit Raumeinfluss. Nur dann ist H206 der aktive Sollwert. Bei einem kombinierten Auftrag für Heizen und Temperatur wird zuerst H206 geschrieben und zurückgelesen. Erst danach wird H202 aktiviert. Ein fehlender Raumwert oder ein ungültiger Sollwert verhindert die Aktivierung. Bereits nachweislich aktiver Raumeinfluss lässt sich auch bei fehlendem BT50 wieder deaktivieren.
-- H210, H181, H237 und H2743 dienen ausschließlich als Attribute für die Prüfung. Sie sind von Schreibzugriffen ausgeschlossen. Die Thermostatmodi beziehen sich auf den Raumeinfluss. Sie treffen keine Aussage über den Verdichterlauf. Aus bleibt bis zur Prüfung des manuellen Anlagenbetriebs zurückgestellt.
-- Der [Brauchwasserspeicher](https://contributors.home-assistant.io/core/entities/water-heater/) verwendet BT7 als Istwert. Nur die Betriebsarten von H56 sind wählbar. Die ERS stellt den Modus `fan_only` mit H104 als Lüftungsprofil und BT20 als Isttemperatur bereit. Beide Geräte verwenden mit den bestehenden Auswahllisten dieselbe Zuordnung von Registercodes und denselben Messstand. Neue Abfragen für die beiden Auswahllisten entfallen.
+- Die [Klimaentität](https://contributors.home-assistant.io/core/entities/climate/) der VVM liest BT50 an I26. H202 = 0 entspricht Auto mit Heizkurve. H202 = 1 entspricht Heizen mit Raumeinfluss. Nur dann ist H206 der aktive Sollwert. Die Zahleneingabe zeigt H206 auch in Auto. Zum Ändern muss Heizen bereits aktiv sein. Die Integration prüft H202 unmittelbar vor dem Schreiben erneut. Das Attribut `editable` steuert die optionale [Dashboard-Karte](docs/nibe-room-target.js). Die HA-Geräteansicht behält den Zahlenwert mit Schlosssymbol. Ein fehlender Raumwert oder ein ungültiger Sollwert verhindert die Aktivierung. Bereits nachweislich aktiver Raumeinfluss lässt sich auch bei fehlendem BT50 wieder deaktivieren.
+- H202 und H210 sind zusätzlich als lesende Diagnosesensoren verfügbar. H202 wird nur über die Moduswahl gesteuert. H210, H181, H237 und H2743 bleiben lesende Thermostatattribute. Sie sind von Schreibzugriffen ausgeschlossen. Die Thermostatmodi beziehen sich auf den Raumeinfluss. Sie treffen keine Aussage über den Verdichterlauf. Aus bleibt bis zur Prüfung des manuellen Anlagenbetriebs zurückgestellt.
+- Der [Brauchwasserspeicher](https://contributors.home-assistant.io/core/entities/water-heater/) verwendet BT7 als Istwert. Nur die Betriebsarten von H56 sind wählbar. Die ERS stellt den Modus `fan_only` mit H104 als Lüftungsprofil und BT22 als Isttemperatur bereit. Beide Geräte verwenden mit den bestehenden Auswahllisten dieselbe Zuordnung von Registercodes und denselben Messstand. Neue Abfragen für die beiden Auswahllisten entfallen.
 
 ### Filterreset als Sonderfall
 
@@ -79,9 +83,10 @@ Die Werkskurven sind eine ausdrücklich gekennzeichnete **Näherung**. Für Kurv
 ## Abgeleitete Werte und Speicherung
 
 - Die bestehende Verdichterbetriebszeit bleibt unangetastet. Die Korrektur addiert den gespeicherten Betrag genau einmal zur Anzeige. Die korrigierte Entität vermeidet die Zählerklasse `total_increasing`, da eine manuelle Verringerung sonst als Zählerneustart erscheinen könnte.
-- Die F2050 zeigt vorhandene Energiezähler I3821 und I3823 direkt in kWh. Beide verwenden `total_increasing`. Für den aktuellen COP bleiben I1806 und I2305 maßgeblich.
+- Die F2050 zeigt vorhandene Energiezähler I3821 und I3823 direkt in kWh. Beide verwenden `total_increasing`. Für den aktuellen COP bleiben I1806 und I2305 maßgeblich. Der Text „inaktiv“ bei Null erfordert eine Anzeige ohne numerische Zustandsklasse. `cop_numeric` liefert die Zahl oder null.
 - „COP Langzeit“ auf der F2050 nutzt I3821 ÷ I3823 aus einer gemeinsamen Abfrage. Der Verbrauch muss positiv sein. Das alte Verfahren über I2166 und die beiden lokalen Energiezähler entfällt. Alte Daten im Energieverlaufsspeicher werden nicht weiter ausgewertet.
 - `nibe_<entry_id>_daily_runtime` speichert den Tagesbeginn sowie die letzten gültigen Stunden und Starts. Erste gültige Messung, lokaler Tageswechsel, Wortwechsel oder Zählerrückgang setzen den Bezugspunkt. Es wird nur bei Änderung gespeichert. Ein fehlender Messwert lässt den gespeicherten Stand unberührt. Die Korrektur gilt ausschließlich für die Gesamtbetriebszeit und deren Mittelwert. Beide Mittelwerte zeigen zum Beispiel `1h 15min` und bieten `average_minutes` für Automationen an.
-- Bei der Einrichtung werden ausschließlich veraltete Entitäten dieses Eintrags anhand von Plattform und eindeutiger ID aus der Registry entfernt. Dazu zählen die bisherigen Sensoren H140 und H141 sowie die Diagnosekopien H697, H1069 und H1070. Die Zahlenfelder, Taster und Schalter derselben Adressen bleiben erhalten. Die Gerätekennung `f2050_6` bleibt für die umbenannte F2050 bestehen.
+- Bei der Einrichtung werden ausschließlich veraltete Entitäten dieses Eintrags anhand von Plattform und eindeutiger ID aus der Registry entfernt. Dazu zählen die bisherigen Sensoren H140, H141 und H1044 sowie die Diagnosekopien H697, H1069 und H1070. Die Zahlenfelder, Taster und Schalter derselben Adressen bleiben erhalten. Die Gerätekennung `f2050_6` bleibt für die umbenannte F2050 bestehen.
+- „BT2/BT3 Spreizung“ zeigt I5 minus I7 mit Vorzeichen und einer Nachkommastelle in °C. Bei einem fehlenden oder ungültigen Messwert bleibt sie unverfügbar.
 - Die ERS berechnet den Temperaturwirkungsgrad aus I42, I19 und I107. Der Filteralarm wertet die gemeinsamen Alarmnummern I1975 und I1976 aus. Details zu fehlenden Werten und den Quellen stehen in der [Registerübersicht](registeruebersicht.md).
 - Der Binärsensor „Zusatzheizung aktiv“ behält die Zustände `on` und `off` für Automationen. Die deutschen Zustandsübersetzungen und das Attribut `status_text` zeigen „ja“ bzw. „nein“. Die [Prüfliste](KNOWN_ISSUES.md) dokumentiert die ausstehenden Vergleiche.

@@ -39,6 +39,8 @@ DEVICE_CLASSES = {
     "enum": SensorDeviceClass.ENUM,
 }
 ENUM_STATES = {
+    "room_influence": {0: "Inaktiv", 1: "Aktiv"},
+    "defrost_raw": {0: "Inaktiv", 1: "Aktive Abtauung", 2: "Passive Abtauung"},
     "ventilation_mode": VENTILATION_MODES,
     "hot_water_mode": HOT_WATER_MODES,
     "dhw_diverter_qn10": {0: "Heizung", 1: "Brauchwasser"},
@@ -67,6 +69,7 @@ async def async_setup_entry(
         and spec.key not in NUMBER_KEYS
         and spec.key not in CONTROL_ONLY_KEYS
     ]
+    entities.append(NibeSpreadSensor(coordinator))
     entities.append(NibeThermalEnergyLastHourSensor(coordinator))
     entities.append(NibeCurrentCopSensor(coordinator))
     entities.append(NibeHeatRecoverySensor(coordinator))
@@ -123,6 +126,11 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
             return f"{reading.value} min"
         if reading.value is None:
             return None
+        if self.spec.key == "alarm_number":
+            code = int(reading.value)
+            if code < 0:
+                return None
+            return {0: "nein", 221: "Niederdruckalarm (221)"}.get(code, f"Alarm ({code})")
         if self.spec.key == "f2050_fan_speed_candidate_1968":
             return int(reading.value) * 10
         modes = ENUM_STATES.get(self.spec.key)
@@ -135,6 +143,29 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
         """Share enum labels with the writable selector where applicable."""
         modes = ENUM_STATES.get(self.spec.key)
         return list(modes.values()) if modes else None
+
+
+class NibeSpreadSensor(NibeLocalEntity, SensorEntity):
+    """Signed flow minus return temperature from the same poll."""
+
+    _attr_native_unit_of_measurement = "°C"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
+    _attr_icon = "mdi:thermometer-lines"
+
+    def __init__(self, coordinator: NibeCoordinator) -> None:
+        super().__init__(coordinator, DeviceKey.VVM, "supply_return_spread", "BT2/BT3 Spreizung")
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None
+
+    @property
+    def native_value(self) -> float | None:
+        supply, returning = self.value_for("bt2_supply"), self.value_for("bt3_return")
+        if supply is None or returning is None:
+            return None
+        return round(supply - returning, 1)
 
 
 def _corrected_hours(coordinator: NibeCoordinator) -> int | None:
@@ -314,7 +345,6 @@ class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
     _attr_has_entity_name = True
     _attr_name = "COP aktuell"
     _attr_native_unit_of_measurement = None
-    _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_entity_registry_visible_default = True
 
     def __init__(self, coordinator: NibeCoordinator) -> None:
@@ -342,7 +372,7 @@ class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
 
     @property
     def available(self) -> bool:
-        """Require both source registers and a positive electrical input."""
+        """A valid zero is distinct from a missing power reading."""
         readings = self._power_readings
         if readings is None or any(
             reading is None or reading.error is not None or reading.value is None
@@ -350,26 +380,27 @@ class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
         ):
             return False
         electrical = readings[1]
-        return super().available and electrical is not None and float(electrical.value) > 0
+        return super().available and electrical is not None and float(electrical.value) >= 0
 
     @property
-    def native_value(self) -> float | None:
+    def native_value(self) -> float | str | None:
         """Calculate thermal output divided by electrical input."""
         readings = self._power_readings
-        if readings is None or any(
-            reading is None or reading.error is not None or reading.value is None
-            for reading in readings
-        ):
+        if readings is None or not self.available:
             return None
         thermal, electrical = readings
-        if thermal is None or electrical is None or float(electrical.value) <= 0:
+        if thermal is None or electrical is None or thermal.value is None or electrical.value is None:
             return None
-        return round(float(thermal.value) / float(electrical.value), 2)
+        if electrical.value == 0:
+            return "inaktiv"
+        return round(float(thermal.value) / float(electrical.value), 2) or "inaktiv"
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
         """Expose the verified calculation and its inputs."""
+        cop = self.native_value
         return {
+            "cop_numeric": cop if isinstance(cop, float) else None,
             "calculation": "Aktuelle thermische Leistung / Aktuelle elektrische Leistung",
             "source_registers": {"thermal_power": 1806, "electrical_power": 2305},
             "verification_status": "confirmed",

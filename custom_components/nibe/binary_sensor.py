@@ -141,6 +141,7 @@ class NibeFilterAlarm(NibeLocalEntity, BinarySensorEntity):
         """Expose the numeric status and the evidence for field validation."""
         active = self.is_on if self.available else None
         return {
+            "Wartung": active,
             "status_code": int(active) if active is not None else None,
             "status_text": ("Filterwechsel" if active else "Aus") if active is not None else None,
             "alarm_registers": self.coordinator.alarm_codes if self.available else {},

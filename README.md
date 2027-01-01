@@ -1,6 +1,6 @@
 ![NIBE](https://raw.githubusercontent.com/marcschmidt737-jpg/Nibe/main/custom_components/nibe/brand/logo.png)
 
-# NIBE for Home Assistant · v0.9.0
+# NIBE for Home Assistant · v0.9.1
 
 > **Early development. Installation is currently discouraged.** VVM S320 and ERS10-400 controls are enabled on installation and upgrade. Review existing automations before restarting. Check the readings on your controller before relying on them.
 
@@ -10,7 +10,7 @@ This custom integration connects Home Assistant to a NIBE controller over local 
 | --- | --- |
 | NIBE VVM S320 | Room thermostat with BT50, hot water tank with BT7, heating curve, supply target, frost protection, water temperatures, BF1 flow, GP1 pump speed, degree minutes, auxiliary heating and indoor unit power |
 | NIBE F2050, tested with the F2050-6 | Compressor operation, average runtime per start for today and overall, refrigerant readings, defrost, current and long-term COP, hourly and cumulative energy |
-| NIBE ERS10-400 | Ventilation climate entity with five profiles, air temperatures, read-only bypass setting, fan output, estimated heat recovery and a guarded filter reset |
+| NIBE ERS10-400 | Ventilation climate entity with five profiles, supply air temperature, adjustable bypass setting, fan output, estimated heat recovery and a guarded filter reset |
 
 ## Access and testing
 
@@ -22,7 +22,8 @@ This repository is public for review. Installation and testing require a persona
 2. In the Home Assistant Marketplace or HACS, add [this repository](https://github.com/marcschmidt737-jpg/Nibe) as a custom **Integration** repository and download NIBE. For manual installation, copy the complete `custom_components/nibe` folder into your Home Assistant configuration directory under `custom_components/nibe`.
 3. Restart Home Assistant. For a new installation, open **Settings → Devices & services → Add integration → NIBE** and enter the connection details.
 4. After updating, keep the existing configuration entry. Verify the version on the NIBE page. The outdoor unit now appears as **NIBE F2050**. Its device identifier is unchanged. User-defined names and existing entity IDs may retain the previous wording.
-5. Update dashboard and automation references to the two design temperature sensors. Their values now appear as editable number entities. The PV switches and the extra hot water button replace their three duplicate diagnostic readings. The separate boost status and countdown remain available as sensors.
+5. **Upgrading to 0.9.1.** Replace references to the ERS bypass sensor with the new number entity H1044. Check templates that expect numeric states for alarms, defrost details or current COP. The raw alarm and defrost codes remain available as `raw_value`.
+6. Update dashboard and automation references to the two design temperature sensors. Their values now appear as editable number entities. The PV switches and the extra hot water button replace their three duplicate diagnostic readings. The separate boost status and countdown remain available as sensors.
 
 Setup reads input register 1. Normal polling runs every 30 seconds. A failed block leaves the other blocks available. The default 32-bit word order is **little** (low word first). Confirm this against the controller before changing it. The diagnostic option controls additional raw sensors. Register attributes include the address, original words, scaling and verification notes.
 
@@ -34,10 +35,12 @@ The supported controls are available even if an older installation had writes di
 | --- | --- | --- |
 | VVM S320 | Heating curve and offset | 0–15 and −10 to +10, in whole steps |
 | VVM S320 | Design outdoor temperature (H140) and temperature difference at design conditions (H141) | −40.0 to +20.0 °C and 1.0 to 25.0 °C, both in 0.1 °C steps |
-| VVM S320 | Room thermostat | Auto or Heat. In Heat mode the target range is 5.0–30.0 °C in 0.1 °C steps. |
+| VVM S320 | Room thermostat | Auto or Heat. In Heat mode the target range is 16.0–25.0 °C in 0.1 °C steps. |
+| VVM S320 | Hot water start and stop temperatures | Six configuration boxes, 5.0–70.0 °C in 0.1 °C steps, subject to the other thresholds |
 | VVM S320 | Hot water comfort | Low (0), medium (1), high (2), Smart Control (4) |
 | VVM S320 | Extra hot water | One press sends 1 once. The controller handles expiry. Remaining minutes are a read-only sensor. Zero or an empty timer displays as inactive. |
 | VVM S320 | PV influence on heating and domestic hot water | Two independent on/off switches |
+| ERS10-400 | Bypass temperature (H1044) | 2–10 °C in whole degrees, current setting shown under Configuration |
 | ERS10-400 | Ventilation stage | Normal or stage 1–4. The controller can return to normal on its own timer. |
 | ERS10-400 | Supply and extract fan targets, filter reminder interval | Normal 1–100%, stages 1–4 0–100%, interval 1–24 months |
 | ERS10-400 | Reset filter reminder | Manual action only while alarm 222 is the sole reported code in the two shared alarm registers |
@@ -48,13 +51,22 @@ Each setting is validated before writing and read back afterwards. If a command 
 
 ## Thermostat, water heater and ventilation
 
-**Room thermostat.** Auto uses the weather curve without room influence (H202 = 0). Heat enables BT50 feedback (H202 = 1). Select Heat before adjusting the room target (H206). The thermostat shows the measured temperature from I26. The existing room factor (H210) is displayed as an attribute and left unchanged. Check the effect at the controller on first use, especially if the factor is zero. [NIBE room sensor registers](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=42) and [Home Assistant climate modes](https://contributors.home-assistant.io/core/entities/climate/)
+**Room thermostat.** Auto uses the weather curve without room influence (H202 = 0). Heat enables BT50 feedback (H202 = 1). Select Heat before adjusting the room target (H206). The thermostat shows the measured temperature from I26. Read-only diagnostics expose H202 and the room factor H210. The H206 number field retains its value in Auto and shows a lock icon. Writes require valid room feedback and a fresh H202 value of 1. Check the effect at the controller on first use, especially if the factor is zero. [NIBE room sensor registers](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=42) and [Home Assistant climate modes](https://contributors.home-assistant.io/core/entities/climate/)
+
+**Optional greyed-out dashboard field.** The standard number row can still look editable in Auto. The integration rejects such writes. To display the actual value in a disabled box, copy [nibe-room-target.js](docs/nibe-room-target.js) to `/config/www/`, [register the JavaScript module](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources/) as `/local/nibe-room-target.js` and add a manual card. Substitute your actual H206 entity ID.
+
+```yaml
+type: custom:nibe-room-target
+entity: number.nibe_vvm_s320_raumtemperatur_soll
+```
 
 **Off is deferred.** The integration leaves the plant operating mode, manual heating permission, cooling and auxiliary heat settings untouched. H181, H237 and H2743 are read-only thermostat attributes for comparison during the manual mode check. Switching to Auto only disables room feedback. [NIBE operating modes](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=12)
 
 **Hot water tank.** A native [water heater entity](https://contributors.home-assistant.io/core/entities/water-heater/) displays the temperature at the top of the tank (BT7). Its four comfort profiles share H56 with the existing selector. The controller manages the actual water temperature. The tank has no separate power or setpoint command.
 
-**Ventilation.** The ERS appears as a climate entity in fan-only mode. Choose Normal or stage 1–4 using its fan mode control. These are supply and extract profiles sharing H104 with the existing selector. Normal is code 0 and keeps ventilation running. The displayed temperature is extract air (BT20).
+**Hot water thresholds.** Configuration reads the high, normal and low starts from H58–60 and stops from H62–64. Each start must be below its stop. Both sets increase from low to normal to high. Based on the reported limits, a low stop of 42.0 °C requires a normal stop of at least 43.1 °C. With a high stop of 48 °C, the low stop is at most 47 °C and the normal setting can reduce that limit further. These rules still need a controller check. The integration rereads both groups, changes just the selected setting and checks its readback. H61 is excluded.
+
+**Ventilation.** The ERS appears as a climate entity in fan-only mode. Choose Normal or stage 1–4 using its fan mode control. These are supply and extract profiles sharing H104 with the existing selector. Normal is code 0 and keeps ventilation running. The displayed temperature is supply air after the heat exchanger (BT22). BT20 remains the extract air measurement for heat recovery. The export has fan percentages but no identified ERS electrical power register. The separate Zigbee meter measured about 37 W.
 
 The design temperatures are installer settings for the heating distribution system. Compare them against menu 7.1.6.2 before making any change. [VVM S320 installer manual, p. 55](https://assetstore.nibe.se/hcms/v2.3/entity/document/875886/storage/ODc1ODg2LzAvbWFzdGVy#page=55)
 
@@ -95,13 +107,15 @@ For example, 1,000 recorded hours plus a 200-hour correction and 2,400 starts gi
 
 ## Interpret the readings
 
+- **Heating circuit** shows signed flow minus return temperature (BT2 − BT3) in °C. I1975 shows no alarm at 0, low pressure at 221 and the number for other codes. Diagnostics include [GP6 status I2128](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=34) without a verified speed scale and [EB101 type and compressor size I1452/I1453](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=24) without a kW conversion.
+- **Defrost** shows inactive (0), active (1) or passive (2) in diagnostics. Both active and passive defrost turn the binary sensor on. [NIBE register reference, p. 10](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10)
 - **Energy totals** on the F2050 show existing kWh readings from inputs 3821 (production) and 3823 (consumption). Separate thermal meters 1577 and 1575 cover heating and hot water. [NIBE S-series version history](https://www.nibe.eu/webdav/files/myuplink_changelog/nibe-n.pdf#page=12)
-- **Current COP** divides thermal power (1806) by electrical input power (2305). The operator verified this calculation. Hourly output (2283 and 2285) and consumption (2291 and 2293) can stay unchanged between energy log updates.
-- **Long-term COP** now divides total production (3821) by total consumption (3823). The ratio uses the controller's full counter history and requires a common measurement period. Both COP sensors require valid readings and a positive denominator. The old since-setup meters and unavailable input 2166 are retired.
+- **Current COP** divides thermal power (1806) by electrical input power (2305). The operator verified this calculation. A zero result or zero electrical input shows `inaktiv`. Missing readings remain unavailable. For automations, `cop_numeric` is null when idle. The mixed display sensor no longer supplies numeric long-term statistics. Hourly output (2283 and 2285) and consumption (2291 and 2293) can stay unchanged between energy log updates.
+- **Long-term COP** now divides total production (3821) by total consumption (3823). The ratio uses the controller's full counter history and requires a common measurement period. Long-term COP requires valid counters and a positive denominator. The old since-setup meters and unavailable input 2166 are retired.
 - **PV energy** (I2180) appears in the F2050 energy log. Based on historical data, the operator identifies this as a PV-related heat meter in kWh on this installation. It is excluded from both COP calculations. [NIBE Modbus reference, page 15](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=15)
 - **Fan level** converts I1968 steps 0–10 to 0–100% using the operator's requested scale. The displayed percentage is an estimate. **Compressor details** are a verified regular sensor showing standby (20), defrost (40) or heating (60). Unrecognized codes remain unknown.
 - **Compressor status** retains the original input 141 conversion (raw ÷ 100). A result of 0 means off and 1 means on. Raw 1 remains supported. For other values or a failed read, the sensor uses actual compressor frequency (1803), with 0 Hz off and positive frequency on. The `status_register` attribute identifies the source. NIBE describes 141 as a heating frequency limit. Verify operation on the controller. [NIBE register list](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=3)
-- **Filter reminder** checks alarm numbers 1975 and 1976 for code 222. The operator has verified the existing ERS functions, including stage selection. Other alarms can mask the reminder. [NIBE alarm codes](https://www.nibe.eu/sv-se/support/larmkoder?sv.12.11473d79186620520971f59.route=%2Fall%2Fnoah&sv.target=12.11473d79186620520971f59)
+- **Filter reminder** checks alarm numbers 1975 and 1976 for code 222. The custom `Wartung` attribute mirrors the filter alarm and is null for an indeterminate state. The operator has verified the existing ERS functions, including stage selection. Other alarms can mask the reminder. [NIBE alarm codes](https://www.nibe.eu/sv-se/support/larmkoder?sv.12.11473d79186620520971f59.route=%2Fall%2Fnoah&sv.target=12.11473d79186620520971f59)
 - **Heat recovery** estimates 100 × (supply air − outdoor air) ÷ (extract air − outdoor air) when the denominator is positive. Bypass and post-heating can affect this value.
 
 ## Offline checks
