@@ -1,4 +1,4 @@
-# Architektur der NIBE-Integration v1.0.0-rc.4
+# Architektur der NIBE-Integration v1.0.0-rc.5
 
 ## Verbindung und Geräte
 
@@ -80,7 +80,7 @@ Die sechs bestätigten BW-Felder berechnen ihre Grenzen aus den letzten gültige
 
 Die ERS10-400 ist im RC-Stand für die Nutzungsphase freigegeben. Ihre Schreibgrenzen und die Sperren für den Filterreset bleiben bestehen.
 
-Der Taster bleibt bei zwei gültigen Alarmnummern verfügbar. Das Attribut `reset_allowed` ist nur bei isolierter Filtermeldung wahr. Ohne Alarm zeigt die Geräteansicht ein Schloss. Ein Tastendruck bei zwei Nullen bleibt ohne Modbus-Befehl. Die [optionale Dashboard-Karte](docs/nibe-filter-reset.js) deaktiviert die Schaltfläche bei fehlender Freigabe und während einer laufenden Anfrage.
+Der Taster bleibt bei zwei gültigen Alarmnummern verfügbar. Das Attribut `reset_allowed` ist nur bei isolierter Filtermeldung wahr. Der Taster zeigt unabhängig von der Freigabe `mdi:alarm-light-off-outline`. Ein Tastendruck bei zwei Nullen bleibt ohne Modbus-Befehl. Die [optionale Dashboard-Karte](docs/nibe-filter-reset.js) deaktiviert die Schaltfläche bei fehlender Freigabe und während einer laufenden Anfrage.
 
 H22 fehlt bewusst in der allgemeinen Schreibfreigabe. Der ERS-Taster nutzt eine eigene Methode mit Sperre gegen parallele Aufrufe. Er verlangt einen erfolgreichen Messstand mit zwei gültigen Alarmnummern, mindestens einmal 222 und sonst nur 0 oder 222. Vor jedem der beiden Impulswerte 0 und 1 liest die Methode I1975 und I1976 erneut und bricht bei Abweichung ab. Danach fordert sie eine Aktualisierung an. Die Register liefern keine vollständige Alarmliste. Der allgemeine Reset ist deshalb nur nach Sichtprüfung der Anlage sinnvoll. Es gibt keine automatische Quittierung. [Impulsfolge im HA-NIBE-Modul](https://raw.githubusercontent.com/home-assistant/core/dev/homeassistant/components/nibe_heatpump/button.py)
 
@@ -100,3 +100,11 @@ Die Werkskurven sind eine ausdrücklich gekennzeichnete **Näherung**. Für Kurv
 - „BT2/BT3 Spreizung“ zeigt I5 minus I7 mit Vorzeichen und einer Nachkommastelle in °C. Bei einem fehlenden oder ungültigen Messwert bleibt sie unverfügbar.
 - Die ERS berechnet den Temperaturwirkungsgrad aus I42, I19 und I107. Der Filteralarm wertet die gemeinsamen Alarmnummern I1975 und I1976 aus. Details zu fehlenden Werten und den Quellen stehen in der [Registerübersicht](registeruebersicht.md).
 - Der Binärsensor „Zusatzheizung aktiv“ behält die Zustände `on` und `off` für Automationen. Die deutschen Zustandsübersetzungen und das Attribut `status_text` zeigen „ja“ bzw. „nein“. Die [Prüfliste](KNOWN_ISSUES.md) dokumentiert die ausstehenden Vergleiche.
+
+## Symbole und Farben
+
+[icons.py](custom_components/nibe/icons.py) ordnet die Standardsymbole den stabilen Registerschlüsseln zu. Die Klimaentität der ERS verwendet für H104 einen Lüfter, während Sensor und Auswahl einen Lüfter mit Automatikzeichen zeigen. Berechnete Entitäten legen ihr Symbol in ihrer Klasse fest. Lokale Umbenennungen verändern die Zuordnung nicht.
+
+Die beiden VVM-Alarme werten ihren eigenen gültigen Code aus. Der ERS-Filteralarm übernimmt den bestehenden binären Zustand aus beiden Alarmplätzen. Bei einem fehlenden oder ungültigen Zustand gibt es keine Entwarnung. Die Symbolwechsel lösen keine zusätzlichen Registerabfragen aus.
+
+Die [optionale Karte](docs/nibe-icons.js) nutzt die [Entitäten und Zustände der HA-Oberfläche](https://developers.home-assistant.io/docs/frontend/data/). Sie unterscheidet die Fühler anhand des Symbols und bei Bedarf der Registeradresse. Bei der Abtauung verwendet sie den binären Zustand oder den Rohwert von I1805. Die Karte öffnet beim Anklicken die Entitätsdetails. Sie verändert weder das globale Theme noch die Steuerung der Anlage.

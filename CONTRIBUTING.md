@@ -15,5 +15,4 @@ access is required. This is an unstable release candidate. Follow the
 
 See the [compatibility list](COMPATIBILITY.md) for the tested setup.
 The owner has moved all three modules into the release candidate phase.
-The current candidate is `1.0.0-rc.4`. Increment the candidate number for further
-test builds. Reserve `1.0.0` for the stable release. See the [release checklist](docs/RELEASE.md).
+The final planned candidate is `1.0.0-rc.5`. Reserve `1.0.0` for the stable release. See the [release checklist](docs/RELEASE.md).

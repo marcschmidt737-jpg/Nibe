@@ -10,6 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import FILTER_ALARM_CODE, DeviceKey
 from .coordinator import NibeCoordinator
 from .entity import NibeEntity, NibeLocalEntity
+from .icons import alarm_icon
 from .registers import REGISTERS_BY_KEY
 
 
@@ -122,6 +123,10 @@ class NibeFilterAlarm(NibeLocalEntity, BinarySensorEntity):
 
     def __init__(self, coordinator: NibeCoordinator) -> None:
         super().__init__(coordinator, DeviceKey.ERS, "filter_alarm", "Alarm Filterwechsel")
+
+    @property
+    def icon(self) -> str:
+        return alarm_icon(self.is_on if self.available else None)
 
     @property
     def available(self) -> bool:

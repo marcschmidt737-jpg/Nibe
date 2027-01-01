@@ -1,10 +1,10 @@
-# Prüfplan und bekannte Einschränkungen für v1.0.0-rc.4
+# Prüfplan und bekannte Einschränkungen für v1.0.0-rc.5
 
-Die Freigabe zum öffentlichen Testen gilt unter den [Lizenzbedingungen](LICENSE). Dieser Kandidat ist instabil. Die Bestätigungen beziehen sich auf die [getestete Gerätekombination](COMPATIBILITY.md). Für RC4 wurden 24 weitere Rückmeldungen übernommen.
+Die Freigabe zum öffentlichen Testen gilt unter den [Lizenzbedingungen](LICENSE). Dieser Kandidat ist instabil. Die Bestätigungen beziehen sich auf die [getestete Gerätekombination](COMPATIBILITY.md). Der Betreiber bestätigt den störungsfreien Betrieb aller drei Module einschließlich der Brauchwasserkorrektur in RC4. RC5 ist der letzte geplante Testkandidat.
 
 ## Drei offene Prüfungen
 
-- [ ] **KI-53 · Korrektur Brauchwasser** – Den bisherigen Gesamtzuschlag und beide Zählerstände notieren. Unter NIBE → Konfigurieren den zweiten Korrekturpunkt öffnen. Den Entwurf abbrechen und das leere Feld prüfen. Einen bekannten Zuschlag bestätigen und nochmals identisch speichern. Nur „Verdichter Laufzeit gesamt Brauchwasser korrigiert“ soll I1493 plus den einmaligen Zuschlag anzeigen. Nach Neustart erneut prüfen. Mit 0 lässt sich dieser Zuschlag löschen. Den gewünschten Endwert wiederherstellen.
+- [ ] **KI-54 · Symbole und Farben** – Nach dem Neustart Standardicons auf allen drei Geräteseiten prüfen. Bei eigenen Symbolen die lokale Überschreibung beachten. Auf der [optionalen Karte](README.md#icons-and-dashboard-colors) Fühlerfarben und Abtauung vergleichen. Beim nächsten regulären Alarm den Symbolwechsel prüfen. Fehlende Daten dürfen keine grüne Entwarnung anzeigen.
 - [ ] **KI-48 · Öffentlicher Installationstest** – Repository über „Über Link hinzufügen“ im Marketplace öffnen, nach der Veröffentlichung die Vorabversion wählen und die installierte Version nach dem Neustart prüfen. Rückmeldungen mit Geräte- und Firmwareversion bitte ohne persönliche Daten oder Zugangsdaten einreichen.
 - [ ] **KI-51 · COP und Statistik** – Während des Betriebs numerischen COP und Langzeitstatistik prüfen. Im Stillstand sollte `status_text` auf „inaktiv“ wechseln und keine Nullmessung entstehen.
 
@@ -59,11 +59,13 @@ Die Freigabe zum öffentlichen Testen gilt unter den [Lizenzbedingungen](LICENSE
 - [x] **KI-46 · Raumeinfluss Faktor** – H210 ist in Zehntelschritten unabhängig vom Modus einstellbar.
 - [x] **KI-47 · Wechsel auf Auto** – Das Zurücksetzen auf 20 °C vor dem Abschalten des Raumeinflusses wurde im Betrieb bestätigt.
 - [x] **KI-49 · Wechsel auf Heizen** – Beim Wechsel von Auto auf Heizen startet der Regler mit dem gültigen BT50-Wert.
-- [x] **KI-50 · Brauchwasserlaufzeit** – Der unveränderte Stundenzähler I1493 ist bestätigt. Die neue lokale Korrektur wird separat unter KI-53 geprüft.
+- [x] **KI-50 · Brauchwasserlaufzeit** – Der unveränderte Stundenzähler I1493 ist bestätigt. Auch der zugehörige lokale Zuschlag ist bestätigt (KI-53).
 - [x] **KI-52 · Filtertaster** – Sperre bei fehlendem Filteralarm und Anzeige auf der Dashboard-Karte bestätigt.
 - [x] **Umschaltventil und Unterzähler** – I2196 zeigt 0 als Heizung und 1 als Brauchwasser. I2408 erscheint unter den regulären Sensoren der VVM.
 - [x] **Bestätigte Sensoren** – Verdichter Status Detail, Gradminuten, Taupunkttemperatur, angeforderte Verdichterfrequenz, Abtauung, Kondensatordruck, Verdichterstunden und Starts sind regulär sichtbar. Die Stundenquelle ist bestätigt. Die historische Korrektur bleibt individuell.
 - [x] **Frühere Entfernungen** – I301, I302, I551, I1481, I1802 und I1902 sind weiter außer Betrieb.
+
+- [x] **KI-53 · Korrektur Brauchwasser** – Der getrennte Zuschlag für I1493 ist im Betrieb bestätigt.
 
 ## Messprotokoll zum Kopieren
 

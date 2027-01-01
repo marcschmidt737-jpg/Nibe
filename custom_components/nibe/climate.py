@@ -39,6 +39,7 @@ class NibeRoomThermostat(NibeLocalEntity, ClimateEntity):
     """Use the VVM controller's own room feedback for climate system 1."""
 
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_icon = "mdi:heating-coil"
     _attr_hvac_modes = [HVACMode.AUTO, HVACMode.HEAT]
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.TURN_ON
@@ -135,6 +136,7 @@ class NibeVentilation(NibeModeEntity, ClimateEntity):
             coordinator, REGISTERS_BY_KEY["ventilation_mode"], "Lüftungsanlage",
             VENTILATION_MODES,
         )
+        self._attr_icon = "mdi:fan"
 
     @property
     def native_current_temperature(self) -> float | None:

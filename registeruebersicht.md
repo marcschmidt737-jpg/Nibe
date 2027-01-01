@@ -1,4 +1,4 @@
-# NIBE-Registerübersicht für v1.0.0-rc.4
+# NIBE-Registerübersicht für v1.0.0-rc.5
 
 ## Herkunft und Leseschlüssel
 
@@ -96,6 +96,10 @@ Unter NIBE → Konfigurieren gibt es zwei getrennte Korrekturen. Die erste gilt 
 Die [Registerliste der S-Serie](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=33) führt I1968 als Lüftergeschwindigkeit von Modul 0 der Wärmepumpe 1. Für ein anderes Regelsystem nennt NIBE einen u8-Stufenwert für EB101-EP14. [SMO-40-Registertabelle, Seite 18](https://headless.nibe.eu/download/18.9a97aba184a9b5f272c79/1669796426064/Modbus%2040%20NIBE%20SMO%2040.pdf#page=18)
 
 Die Anzeige von 10 % je Stufe ist im Betrieb bestätigt. Der Rohwert 2 ergibt 20 %, 7 ergibt 70 %. Nur 0 bis 10 sind zulässig. Eine Messung der tatsächlichen Drehzahl liegt damit weiterhin nicht vor. I556, I557 und I1974 entfielen nach dauerhaftem Nullwert. I301, I302, I551, I1481, I1802 und I1902 bleiben wie zuvor aus dem Leseplan entfernt.
+
+## Anzeige in RC5
+
+Die Register und ihre Skalierung bleiben unverändert. I1975 und I1976 steuern jeweils ein Alarmsymbol. Nur Code 222 an mindestens einem der beiden Plätze aktiviert zusätzlich die Filtermeldung. I1805 bestimmt beide Abtauungsanzeigen. Die [Farben der optionalen Karte](README.md#icons-and-dashboard-colors) kennzeichnen Fühler und Zustände.
 
 ## Zustandsklassen
 

@@ -1,6 +1,6 @@
 ![NIBE](https://raw.githubusercontent.com/marcschmidt737-jpg/Nibe/main/custom_components/nibe/brand/logo.png)
 
-# NIBE for Home Assistant · v1.0.0-rc.4
+# NIBE for Home Assistant · v1.0.0-rc.5
 
 > **Public release candidate · Unstable.** Testing is open to everyone under the [public evaluation license](LICENSE). Installation on systems that require stable operation is discouraged. VVM S320 and ERS10-400 controls are enabled on installation and upgrade. Review existing automations before restarting. Check the readings on your controller before relying on them.
 
@@ -28,7 +28,7 @@ Anyone may download and test the unmodified integration privately and noncommerc
 
 1. Enable Modbus TCP on the controller. Record its host, TCP port (usually 502) and unit ID (usually 1).
 2. Use the Marketplace button above or go to **Settings → Marketplace → Add from link**. Connect GitHub if prompted. Paste the custom repository URL `https://github.com/marcschmidt737-jpg/Nibe` under **GitHub link**. Select **Add**. If asked for the type, choose **Integration**.
-3. Open NIBE and select **Install**. To select a published candidate such as `1.0.0-rc.4`, use the version picker. Enable **Include pre-releases** in the project menu for future RC updates. [Marketplace guide](https://www.home-assistant.io/integrations/marketplace/) · [Pre-release updates](https://contributors.home-assistant.io/marketplace/guides/releases/)
+3. Open NIBE and select **Install**. To select a published candidate such as `1.0.0-rc.5`, use the version picker. Enable **Include pre-releases** in the project menu for future RC updates. [Marketplace guide](https://www.home-assistant.io/integrations/marketplace/) · [Pre-release updates](https://contributors.home-assistant.io/marketplace/guides/releases/)
 4. Restart Home Assistant. For a new installation, open **Settings → Devices & services → Add integration → NIBE** and enter the connection details.
 5. When updating, keep the existing configuration entry. Check the version on the NIBE page. User-defined names and existing entity IDs may retain previous wording.
 
@@ -39,6 +39,7 @@ Anyone may download and test the unmodified integration privately and noncommerc
 
 ### Upgrade notes
 
+- **1.0.0-rc.5.** The final planned candidate updates icons across all three devices. Existing IDs, measurements and controls are unchanged. See [icons and dashboard colors](#icons-and-dashboard-colors). If you already use the optional filter reset card, update its file too.
 - **1.0.0-rc.4.** A second [runtime correction](#correct-compressor-hours) is available for hot water. It starts at zero. Existing total corrections and entity IDs are retained. No reconfiguration is required.
 - **1.0.0-rc.3.** Switching to Heat from Auto now uses a fresh BT50 reading as the initial setpoint. Current COP supports long-term statistics. Automations checking the old idle text should now use the `status_text` attribute. The energy log groups production and consumption by name. Existing entity IDs are retained.
 - **1.0.0-rc.2.** The room target number is an input-only field. Review automations that previously read its state. Switching the HA thermostat from Heat to Auto now resets the room target to **20 °C**. If you use the [optional dashboard card](docs/nibe-room-target.js), replace the file in `/config/www/` and reload the dashboard.
@@ -48,6 +49,45 @@ Anyone may download and test the unmodified integration privately and noncommerc
 - Update dashboard and automation references to the two design temperature sensors. Their values now appear as editable number entities. The PV switches and the extra hot water button replace their three duplicate diagnostic readings. The separate boost status and countdown remain available as sensors.
 
 Setup reads input register 1. Normal polling runs every 30 seconds. A failed block leaves the other blocks available. The default 32-bit word order is **little** (low word first). Confirm this against the controller before changing it. The diagnostic option controls additional raw sensors. Register attributes include the address, original words, scaling and verification notes.
+
+## Icons and dashboard colors
+
+RC5 sets the default [Home Assistant entity icons](https://contributors.home-assistant.io/core/entities/entity-class/) for all three devices. An icon you previously assigned in Home Assistant can override the default. Clear that override to see the new symbol. Native pages use Home Assistant's theme and state colors.
+
+For the colors below, add the optional [NIBE dashboard card](docs/nibe-icons.js). It reads existing states locally. Selecting a row opens Home Assistant's entity details. The card sends no commands.
+
+| Reading | Symbol and color on the optional card |
+| --- | --- |
+| ERS temperatures | Red high thermometer for BT20 and BT22. Blue low thermometer for BT21 and BT23. |
+| F2050 temperatures | Red for BT12, violet for BT14, blue for BT15 and light blue for BP8 and BT16. Colors identify the probe, independent of the reading. |
+| VVM heating circuit | Red for BT2 supply, blue for BT3 return. A check mark identifies the target. |
+| Thermal output, production and heat recovery | Orange heat waves. |
+| Electrical power and consumption | Amber outlined lightning bolt. |
+| Ventilation | Teal fan. Both measured fan outputs use a downward chevron. Automatic profile selection uses a fan marked A. |
+| Controller alarms and filter reminder | Green outlined beacon when clear, red solid beacon when active. Unknown or unavailable readings are grey. Only code 222 triggers the filter reminder. |
+| Defrost and defrost detail | Blue melting snowflake when idle, red during active or passive defrost. The detail sensor identifies the type. |
+
+### Add the color card
+
+1. Save [nibe-icons.js](https://raw.githubusercontent.com/marcschmidt737-jpg/Nibe/main/docs/nibe-icons.js) as `/config/www/nibe-icons.js`. The integration installer does not copy files from `docs`.
+2. Register `/local/nibe-icons.js` as a JavaScript module in [dashboard resources](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources/). Reload the dashboard.
+3. Add a manual card. Replace the example ID with any existing entity on the desired device. Repeat for the other devices. The card uses the device registry, so a custom device name is fine.
+
+```yaml
+type: custom:nibe-icons
+device_entity: sensor.nibe_ers10_400_bt22_zulufttemperatur
+```
+
+For a shorter list or a mix of devices, use `entities` instead. Copy the actual IDs from your installation. Existing IDs can differ after an upgrade.
+
+```yaml
+type: custom:nibe-icons
+title: NIBE
+entities:
+  - sensor.nibe_vvm_s320_alarm
+  - binary_sensor.nibe_ers10_400_alarm_filterwechsel
+  - binary_sensor.nibe_f2050_abtauung
+```
 
 ## Device controls
 
@@ -72,7 +112,7 @@ Each setting is validated before writing and read back afterwards. If a command 
 
 **Filter reset requires special care.** The matrix provides only the general alarm reset H22. After servicing the filter, check the controller for other alarms before pressing the button. The integration checks I1975 and I1976 again before each part of the 0 → 1 pulse. Missing readings, an absent filter reminder or a competing code block the action. The slots can mask other alarms. Verify the result on the controller. It leaves the interval H119 unchanged. [NIBE register reference, p. 11](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=11) and [Home Assistant reset sequence](https://raw.githubusercontent.com/home-assistant/core/dev/homeassistant/components/nibe_heatpump/button.py)
 
-**Optional disabled reset button.** When both alarm slots report zero, the integration keeps the button available with a lock icon. Pressing it does nothing. Missing alarm data still makes it unavailable. The [standard Home Assistant button row](https://github.com/home-assistant/frontend/blob/dev/src/panels/lovelace/entity-rows/hui-button-entity-row.ts) uses the unavailable state to disable the button. For a greyed-out dashboard button without an error indicator, copy [nibe-filter-reset.js](docs/nibe-filter-reset.js) to `/config/www/`, add `/local/nibe-filter-reset.js` as a JavaScript module under dashboard resources and add a manual card with your actual reset entity ID.
+**Optional disabled reset button.** When both alarm slots report zero, the integration keeps the button available with the outlined alarm-off icon. Pressing it does nothing. Missing alarm data still makes it unavailable. The [standard Home Assistant button row](https://github.com/home-assistant/frontend/blob/dev/src/panels/lovelace/entity-rows/hui-button-entity-row.ts) uses the unavailable state to disable the button. For a greyed-out dashboard button without an error indicator, copy [nibe-filter-reset.js](docs/nibe-filter-reset.js) to `/config/www/`, add `/local/nibe-filter-reset.js` as a JavaScript module under dashboard resources and add a manual card with your actual reset entity ID.
 
 ```yaml
 type: custom:nibe-filter-reset
@@ -94,7 +134,7 @@ type: custom:nibe-room-target
 entity: number.nibe_vvm_s320_raumtemperatur_soll
 ```
 
-**Off is deferred.** The integration leaves the plant operating mode, manual heating permission, cooling and auxiliary heat settings untouched. H181, H237 and H2743 are read-only thermostat attributes for comparison during the manual mode check. [NIBE operating modes](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=12)
+**Off is deferred.** The integration leaves the plant operating mode, manual heating permission, cooling and auxiliary heat settings untouched. H181, H237 and H2743 are read-only thermostat attributes for observing the manual operating mode. [NIBE operating modes](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=12)
 
 **Hot water tank.** A native [water heater entity](https://contributors.home-assistant.io/core/entities/water-heater/) displays the temperature at the top of the tank (BT7). Its four comfort profiles share H56 with the existing selector. The controller manages the actual water temperature. The tank has no separate power or setpoint command.
 
@@ -163,7 +203,7 @@ For example, 1,000 recorded hours plus a 200-hour correction and 2,400 starts gi
 
 ## Offline checks
 
-In a Home Assistant development environment with the Modbus dependency installed, run `python -m unittest discover -s tests`. The tests use a simulated Modbus unit and require no connection to a heat pump.
+In a Home Assistant development environment with the Modbus dependency installed, run `python -m unittest discover -s tests`. The tests use a simulated Modbus unit and require no connection to a heat pump. Run `node --test tests/nibe-icons.test.cjs` to check the dashboard color rules.
 
 ## Project references
 

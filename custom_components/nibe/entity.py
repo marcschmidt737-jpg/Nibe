@@ -8,6 +8,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DEVICE_MODELS, DEVICE_NAMES, DOMAIN, F2050_CAPACITY_KW, DeviceKey
 from .coordinator import NibeCoordinator
+from .icons import register_icon
 from .modbus import RegisterReading
 from .registers import RegisterSpec
 
@@ -65,6 +66,7 @@ class NibeEntity(NibeBaseEntity):
     def __init__(self, coordinator: NibeCoordinator, spec: RegisterSpec) -> None:
         super().__init__(coordinator)
         self.spec = spec
+        self._attr_icon = register_icon(spec.key)
         self._attr_name = spec.entity_name
         self._attr_unique_id = (
             f"{coordinator.entry.entry_id}_{spec.register_type.value}_"

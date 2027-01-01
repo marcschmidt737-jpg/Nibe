@@ -362,6 +362,54 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
             self.coordinator.data = snapshot(eb101_size=code)
             self.assertEqual(capacity.native_value, expected)
 
+    def test_alarm_icons_follow_valid_live_readings(self):
+        alarms = [
+            NibeRegisterSensor(self.coordinator, REGISTERS_BY_KEY[key])
+            for key in ("alarm_number", "alarm_number_general")
+        ]
+        reminder = NibeFilterAlarm(self.coordinator)
+        clear = "mdi:alarm-light-outline"
+        active = "mdi:alarm-light"
+        missing = "mdi:help-circle-outline"
+        for values, expected in (
+            ({"alarm_number": 0, "alarm_number_general": 0}, [clear, clear, clear]),
+            ({"alarm_number": 221, "alarm_number_general": 0}, [active, clear, clear]),
+            ({"alarm_number": 0, "alarm_number_general": 222}, [clear, active, active]),
+            ({"alarm_number": 222}, [active, missing, active]),
+            ({"alarm_number": 0}, [clear, missing, missing]),
+            ({"alarm_number": 65535, "alarm_number_general": 0}, [missing, clear, missing]),
+            ({}, [missing, missing, missing]),
+        ):
+            self.coordinator.data = snapshot(**values)
+            self.assertEqual([entity.icon for entity in (*alarms, reminder)], expected)
+        self.coordinator.data = snapshot(alarm_number=0, alarm_number_general=0)
+        self.coordinator.last_update_success = False
+        self.assertTrue(all(entity.icon == missing for entity in (*alarms, reminder)))
+
+    async def test_default_icons_and_energy_direction(self):
+        entry = self.coordinator.entry
+        entry.runtime_data = SimpleNamespace(coordinator=self.coordinator)
+        entities = []
+        await sensor.async_setup_entry(None, entry, entities.extend)
+        icons = {e._attr_name: e.icon for e in entities}
+        self.assertTrue(all(icon and icon.startswith("mdi:") for icon in icons.values()))
+        energy = {name: icon for name, icon in icons.items() if name.startswith("Energy log")}
+        self.assertEqual(len(energy), 10)
+        for name, icon in energy.items():
+            expected = "mdi:heat-wave" if "produktion" in name.lower() else "mdi:lightning-bolt-outline"
+            self.assertEqual(icon, expected, name)
+        self.assertEqual(NibeVentilation(self.coordinator).icon, "mdi:fan")
+        self.assertEqual(NibeRoomThermostat(self.coordinator).icon, "mdi:heating-coil")
+        reset = NibeFilterResetButton(self.coordinator)
+        self.assertEqual(reset.icon, "mdi:alarm-light-off-outline")
+        self.coordinator.data = snapshot(alarm_number=0, alarm_number_general=0)
+        self.assertEqual(reset.icon, "mdi:alarm-light-off-outline")
+        for code in (0, 1, 2):
+            self.coordinator.data = snapshot(defrost_raw=code)
+            binary = NibeStateSensor(self.coordinator, "defrost_raw", (1, 2))
+            self.assertEqual(binary.icon, "mdi:snowflake-melt")
+            self.assertEqual(binary.is_on, code != 0)
+
     async def test_device_variants_and_diagnostic_visibility(self):
         for size, kind, expected in (
             (6, 21, "F2050-6, Luft-Wasser-Wärmepumpe"),

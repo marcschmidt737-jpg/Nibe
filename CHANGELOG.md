@@ -303,6 +303,14 @@ Die F2050 und die VVM S320 erreichen wie die ERS10-400 den RC-Status. Die stabil
 - 24 weitere [Prüfpunkte](KNOWN_ISSUES.md) sind bestätigt. Dazu gehören die Thermostatwechsel, der Boiler, die Hydraulik, PV-Schalter, Zähler, der Langzeit-COP und der Filtertaster. Die zugehörigen Prüfhinweise und Registerangaben wurden aktualisiert. Die manuellen Betriebsarten bleiben schreibgeschützt.
 - Die [Kompatibilitätsliste](COMPATIBILITY.md) trennt die getestete Anlage von der simulierten Modellerkennung. Der öffentliche Release Candidate gilt weiterhin als instabil.
 
+## v1.0.0-rc.5 — Letzter geplanter Release Candidate
+
+- Alle drei Geräte erhalten einheitliche Standardsymbole. Wärmeproduktion und Wärmerückgewinnung verwenden Wärmewellen, elektrische Leistung und Verbrauch einen umrandeten Blitz.
+- Die ERS unterscheidet Lüftungsgerät, Ventilationsmodus und Lüfterleistung. Beide Leistungssensoren zeigen den Lüfter mit Pfeil nach unten. Der Filtertaster erhält das durchgestrichene Alarmsymbol. Die Sperrbedingungen bleiben bestehen.
+- Bei den beiden VVM-Alarmen und der Filtermeldung wechselt das Symbol von einer Kontur zu einer ausgefüllten Leuchte. Ungültige Daten ergeben keine Entwarnung. Der Raumthermostat zeigt eine Heizspirale.
+- Die [optionale Dashboard-Karte](README.md#icons-and-dashboard-colors) ergänzt Fühlerfarben und färbt die Abtauung und Alarme abhängig vom Zustand. Bestehende Geräteansichten behalten ihre Theme-Farben.
+- Der Betreiber hat die Brauchwasserkorrektur in RC4 bestätigt. Keine Änderungen an Messwerten, Entitätskennungen oder Schreibbefehlen.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.

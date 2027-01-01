@@ -16,7 +16,7 @@ class NibeFilterReset extends HTMLElement {
         output:empty { display:none }
       </style>
       <ha-card><section>
-        <ha-icon icon="mdi:air-filter"></ha-icon>
+        <ha-icon icon="mdi:alarm-light-off-outline"></ha-icon>
         <div>Alarm Filterwechsel zurücksetzen<small></small></div>
         <button type="button" disabled>Drücken</button>
         <output role="alert"></output>

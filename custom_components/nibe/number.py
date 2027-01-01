@@ -33,7 +33,6 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_mode = NumberMode.BOX
-    _attr_icon = None
     _last_submission: str | None = None
 
     def __init__(self, coordinator: NibeCoordinator, spec: RegisterSpec) -> None:
@@ -44,16 +43,6 @@ class NibeRegisterNumber(NibeEntity, NumberEntity):
         self._attr_native_step = 1 if spec.address in DHW_ADDRESSES else 1 / spec.divisor
         self._attr_suggested_display_precision = 1 if spec.divisor == 10 else 0
         self._attr_native_unit_of_measurement = spec.unit
-        if spec.key == "heating_curve":
-            self._attr_icon = "mdi:chart-line"
-        elif spec.key == "heating_curve_offset":
-            self._attr_icon = "mdi:plus-minus"
-        elif spec.key == "room_factor":
-            self._attr_icon = "mdi:tune"
-        elif spec.key == "room_target":
-            self._attr_icon = "mdi:home-thermometer-outline"
-        elif spec.unit == "°C":
-            self._attr_icon = "mdi:thermometer"
 
     @property
     def _bounds(self) -> tuple[float, float] | None:

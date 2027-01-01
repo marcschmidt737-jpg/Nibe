@@ -24,6 +24,7 @@ from .const import (
 )
 from .coordinator import NibeCoordinator
 from .entity import NibeEntity, NibeLocalEntity, nibe_device_info
+from .icons import ALARM_KEYS, HEAT, alarm_icon
 from .modbus import RegisterReading
 from .registers import CONTROL_ONLY_KEYS, DEVICE_INFO_ONLY_KEYS, NUMBER_KEYS, REGISTERS, RegisterSpec
 
@@ -89,24 +90,23 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
         if spec.device_class:
             self._attr_device_class = DEVICE_CLASSES.get(spec.device_class)
         self._attr_native_unit_of_measurement = spec.unit
-        if spec.unit == "kWh":
-            self._attr_icon = "mdi:flash"
-        elif spec.key in {"eb101_size", "degree_minutes", "compressor_runtime", "compressor_runtime_dhw"}:
+        if spec.key in {"eb101_size", "degree_minutes", "compressor_runtime", "compressor_runtime_dhw"}:
             self._attr_suggested_display_precision = 0
         elif spec.key == "flow_bf1":
             self._attr_suggested_display_precision = 1
-        elif spec.key == "extra_dhw_minutes":
-            self._attr_icon = "mdi:timer-outline"
-        elif spec.key == "f2050_fan_speed_candidate_1968":
-            self._attr_icon = "mdi:fan"
-        elif spec.key == "frost_protection":
-            self._attr_icon = "mdi:snowflake"
         if spec.state_class:
             self._attr_state_class = STATE_CLASSES.get(spec.state_class)
         self._attr_entity_registry_visible_default = True
         self._attr_entity_category = (
             EntityCategory.DIAGNOSTIC if spec.diagnostic else None
         )
+
+    @property
+    def icon(self) -> str | None:
+        if self.spec.key in ALARM_KEYS:
+            code = self.value_for(self.spec.key)
+            return alarm_icon(code > 0 if code is not None and code >= 0 else None)
+        return self._attr_icon
 
     @property
     def available(self) -> bool:
@@ -134,7 +134,7 @@ class NibeRegisterSensor(NibeEntity, SensorEntity):
         if self.spec.key == "degree_minutes":
             # Decimal halves round away from zero, including negative GM.
             return int(Decimal(str(reading.value)).to_integral_value(rounding=ROUND_HALF_UP))
-        if self.spec.key in {"alarm_number", "alarm_number_general"}:
+        if self.spec.key in ALARM_KEYS:
             code = int(reading.value)
             if code < 0:
                 return None
@@ -191,6 +191,7 @@ def _corrected_hours(coordinator: NibeCoordinator, *, dhw: bool = False) -> int 
 class NibeCorrectedRuntimeSensor(NibeLocalEntity, SensorEntity):
     """Show corrected hours without changing the device counter."""
 
+    _attr_icon = "mdi:clock-check-outline"
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_state_class = SensorStateClass.TOTAL
     _attr_native_unit_of_measurement = "h"
@@ -225,14 +226,13 @@ class NibeCorrectedRuntimeSensor(NibeLocalEntity, SensorEntity):
 class NibeAverageRuntimeSensor(NibeLocalEntity, SensorEntity):
     """Display mean compressor runtime per start as unbounded hours and minutes."""
 
-    _attr_icon = "mdi:timer-outline"
-
     def __init__(self, coordinator: NibeCoordinator, *, today: bool) -> None:
         super().__init__(
             coordinator, DeviceKey.F2050,
             "average_runtime_today" if today else "average_runtime",
             "Verdichter Laufzeit heute Ø" if today else "Verdichter Laufzeit Ø",
         )
+        self._attr_icon = "mdi:timer-refresh-outline" if today else "mdi:timer-outline"
         self._today = today
 
     @property
@@ -288,7 +288,7 @@ class NibeThermalEnergyLastHourSensor(CoordinatorEntity[NibeCoordinator], Sensor
 
     _attr_has_entity_name = True
     _attr_name = "Energy log - Produktion gesamt letzte Stunde"
-    _attr_icon = "mdi:flash"
+    _attr_icon = HEAT
     _attr_native_unit_of_measurement = "kWh"
     _attr_entity_registry_visible_default = True
 
@@ -357,6 +357,7 @@ class NibeCurrentCopSensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
     """Calculate the current COP from current thermal and electrical power."""
 
     _attr_has_entity_name = True
+    _attr_icon = "mdi:speedometer"
     _attr_name = "COP aktuell"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = None
@@ -432,6 +433,7 @@ class NibeHeatRecoverySensor(CoordinatorEntity[NibeCoordinator], SensorEntity):
     """Estimate ERS heat recovery from its three live temperature sensors."""
 
     _attr_has_entity_name = True
+    _attr_icon = HEAT
     _attr_name = "Wärmerückgewinnung"
     _attr_native_unit_of_measurement = "%"
     _attr_suggested_display_precision = 1
@@ -504,6 +506,7 @@ class NibeLongTermCopSensor(NibeLocalEntity, SensorEntity):
 
     def __init__(self, coordinator: NibeCoordinator) -> None:
         super().__init__(coordinator, DeviceKey.F2050, "long_term_cop", "COP Langzeit")
+        self._attr_icon = "mdi:chart-line"
         # Keep the existing entity ID and user customizations after the device move.
         self._attr_unique_id = f"{coordinator.entry.entry_id}_long_term_cop_since_setup"
 

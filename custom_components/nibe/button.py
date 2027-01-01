@@ -26,7 +26,7 @@ async def async_setup_entry(
 class NibeFilterResetButton(NibeLocalEntity, ButtonEntity):
     """Offer the native press action only for a filter reminder."""
 
-    _attr_icon = "mdi:air-filter"
+    _attr_icon = "mdi:alarm-light-off-outline"
 
     def __init__(self, coordinator: NibeCoordinator) -> None:
         super().__init__(
@@ -37,10 +37,6 @@ class NibeFilterResetButton(NibeLocalEntity, ButtonEntity):
     def available(self) -> bool:
         """Cleared alarms are a healthy read, not a communication failure."""
         return super().available and len(self.coordinator.alarm_codes) == 2
-
-    @property
-    def icon(self) -> str:
-        return "mdi:air-filter" if self.coordinator.filter_reset_available else "mdi:lock-outline"
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
