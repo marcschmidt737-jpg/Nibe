@@ -1,43 +1,24 @@
-# Erste stabile Version v1.0.0
+# NIBE für Home Assistant v1.0.1
 
-## Vorbereitung auf GitHub
+## Freigabe prüfen
 
-1. Prüfe [Manifest](../custom_components/nibe/manifest.json), [Changelog](../CHANGELOG.md), [Lizenz](../LICENSE), [Kompatibilität](../COMPATIBILITY.md) und die [offenen Prüfungen](../KNOWN_ISSUES.md). Die Versionsnummer im Manifest und der Git-Tag lauten `1.0.0`. Das vorangestellte v dient nur der Anzeige.
-2. Prüfe den vollständigen Dateistand und verwende den geprüften Commit als Ziel. RC4 und RC5 bleiben als frühere Vorabversionen erhalten.
-3. Öffne [Releases](https://github.com/marcschmidt737-jpg/Nibe/releases) und bearbeite den Entwurf für 1.0.0. Falls noch keiner existiert, wähle **Draft a new release**. Übernimm den Titel und den zweisprachigen Text unten. Wähle den Tag `1.0.0` für die Erstellung beim Veröffentlichen.
-4. Wähle eine reguläre Veröffentlichung ohne **Pre-release**. Verwende **Latest**, falls GitHub diese Option anbietet. Ein zusätzliches ZIP ist bei der aktuellen Ordnerstruktur und [hacs.json](../hacs.json) nicht erforderlich.
-5. Speichere mit **Save draft**. Öffne den Entwurf erneut und prüfe Tag, Ziel, Kennzeichnung und Text. Der Entwurf ist noch keine öffentliche Version.
-
-## Nach Freigabe
-
-Erst **Publish release** veröffentlicht die stabile Version. Prüfe anschließend die öffentliche Release-Seite und die Versionsauswahl im [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=marcschmidt737-jpg&repository=Nibe&category=integration) bei deaktivierten Vorabversionen. Dokumentiere Erstinstallation und Update von RC5 unter KI-48.
+1. Vergleiche die Version `1.0.1` im [Manifest](../custom_components/nibe/manifest.json) mit dem [Changelog](../CHANGELOG.md). Prüfe die [Kompatibilität](../COMPATIBILITY.md) und den [Prüfstand](../KNOWN_ISSUES.md).
+2. Führe in einer Home-Assistant-Testumgebung `python -m unittest discover -s tests` und mit Node.js `node --test tests/nibe-icons.test.cjs` aus.
+3. Aktualisiere die Testinstallation und behalte den vorhandenen Eintrag. Prüfe die drei Leistungssensoren und die beiden Zähler anhand der [Anleitung](../README.md#energie-dashboard). Kontrolliere insbesondere die Auswahl für Leistung und Energie sowie den Erhalt der bisherigen Statistik.
+4. Wähle auf [GitHub](https://github.com/marcschmidt737-jpg/Nibe/releases) **Draft a new release** und den geprüften Commit für den Tag `1.0.1`. Verwende den Text unten. Speichere den Entwurf mit **Save draft**. Veröffentliche die stabile Version erst nach Freigabe und prüfe anschließend die Versionsauswahl im Marketplace.
 
 ## Titel
 
-NIBE for Home Assistant v1.0.0 — First stable release
+NIBE for Home Assistant v1.0.1 — Energy dashboard
 
-## Veröffentlichungstext
-
-```markdown
 ## Deutsch
 
-Erste stabile Version für NIBE VVM S320, F2050 und ERS10-400. Die Integration liest lokale Modbus-Register aus und ordnet die Messwerte den drei Geräten zu. Die getestete Kombination umfasst die F2050-6.
+Die [Anleitung für das Energie-Dashboard](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.1/README.md#energie-dashboard) zeigt, wie du den Stromverbrauch der Wärmepumpe erfasst, die Inneneinheit als Teilverbraucher einrichtest und die erzeugte Wärme separat anzeigst.
 
-- Die VVM regelt die Wärmepumpe selbstständig. Auto folgt der Heizkurve. Heizen ergänzt den Raumeinfluss mit BT50, Wunschtemperatur und einstellbarem Faktor. Beim Wechsel zurück auf Auto setzt die Integration zuerst den Sollwert auf 20 °C.
-- Die beiden PV-Schalter benötigen eine am Hauptgerät konfigurierte PV-Quelle.
-- Die Symbole wurden in RC5 bestätigt. Beim Update bleiben Entitäts-IDs, Einstellungen und Laufzeitkorrekturen erhalten. Behalte den vorhandenen Integrationseintrag.
-- Die Lizenz erlaubt den privaten, nichtkommerziellen Dauerbetrieb der unveränderten Integration.
-
-[Installation und Update](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/README.md#installation-und-update) · [Raumthermostat](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/README.md#raumthermostat) · [Prüfplan](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/KNOWN_ISSUES.md)
+Die Klassen der drei Leistungssensoren sind jetzt explizit festgelegt und zusammen mit den beiden Energiezählern durch einen Test abgesichert. Behalte beim Update den vorhandenen Eintrag. Entitäts-IDs, Einheiten und Regelung bleiben unverändert. KI-48 (Installation) und KI-51 (COP und Statistik) sind bestätigt und abgeschlossen.
 
 ## English
 
-First stable version for NIBE VVM S320, F2050 and ERS10-400. The integration reads local Modbus registers and groups detailed measurements by physical device. The field-tested setup includes the F2050-6.
+The [Energy dashboard guide](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.1/README.md#energy-dashboard) explains how to monitor heat pump electricity use, track the indoor unit as a downstream device and display heat output separately.
 
-- NIBE retains control. Auto follows the heating curve. Heat adds BT50 room feedback, a room target and an adjustable influence factor. Switching back to Auto first resets the target to 20 °C.
-- Both PV switches require a PV source configured on the main controller.
-- The icons passed field testing in RC5. Keep the existing entry when upgrading to preserve entity IDs, settings and runtime corrections.
-- The license permits ongoing private, noncommercial use of the unmodified integration.
-
-[Install or update](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/README.md#install-or-update) · [Compatibility](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/COMPATIBILITY.md) · [License](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/LICENSE)
-```
+The three power sensors now declare their classes explicitly. A regression test covers these sensors and both energy meters. Keep the existing entry when upgrading. Entity IDs, units and controls remain unchanged. KI-48 (installation) and KI-51 (COP and statistics) have been verified and closed.

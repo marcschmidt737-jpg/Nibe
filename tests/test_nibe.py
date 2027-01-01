@@ -386,6 +386,39 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
         self.coordinator.last_update_success = False
         self.assertTrue(all(entity.icon == missing for entity in (*alarms, reminder)))
 
+    async def test_energy_dashboard_sensor_metadata_and_scaling(self):
+        """Keep instantaneous power and meter readings selectable without diagnostics."""
+        entry = self.coordinator.entry
+        entry.options = {CONF_SHOW_DIAGNOSTICS: False}
+        entry.runtime_data = SimpleNamespace(coordinator=self.coordinator)
+        entities = []
+        await sensor.async_setup_entry(None, entry, entities.extend)
+        sensors = {e.spec.key: e for e in entities if isinstance(e, NibeRegisterSensor)}
+        power = ("power", "measurement", "kW")
+        energy = ("energy", "total_increasing", "kWh")
+        for key, device, metadata, words, expected in (
+            ("energy_power_total_now", DeviceKey.F2050, power, (128, 0), 1.28),
+            ("energy_power_components_now", DeviceKey.VVM, power, (6, 0), 0.06),
+            ("compressor_power_eb101", DeviceKey.F2050, power, (6,), 6),
+            ("total_consumption", DeviceKey.F2050, energy, (28479, 0), 2847.9),
+            ("total_production", DeviceKey.F2050, energy, (47811, 1), 11334.7),
+        ):
+            with self.subTest(key=key):
+                entity = sensors[key]
+                spec = entity.spec
+                self.assertEqual(spec.device, device)
+                self.assertIsNone(entity.entity_category)
+                self.assertEqual(
+                    (entity.device_class, entity.state_class, entity.native_unit_of_measurement),
+                    metadata,
+                )
+                raw, value = decode_words(spec, words)
+                reading = RegisterReading(spec, words, raw, value)
+                self.coordinator.data = NibeSnapshot({key: reading}, datetime.now(timezone.utc))
+                self.assertEqual(entity.native_value, expected)
+        # Rated capacity is a specification, never a live measurement.
+        self.assertIsNone(REGISTERS_BY_KEY["eb101_size"].state_class)
+
     async def test_default_icons_and_energy_direction(self):
         entry = self.coordinator.entry
         entry.runtime_data = SimpleNamespace(coordinator=self.coordinator)

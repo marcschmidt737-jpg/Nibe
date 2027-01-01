@@ -177,8 +177,16 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     _holding("ers_bypass_temperature", 1044, "Bypasstemp. (ERS 1)", "Bypasstemperatur", DeviceKey.ERS, "u8", 1, "°C", "temperature", verification="confirmed", note="ERS S10 manual documents this as a bypass-at-excess-temperature setting (2–10 °C, default 4). Setting confirmed on site."),
 
     # NIBE controller totals displayed on the F2050 card.
-    _input("total_production", 3821, "Gesamtproduktion", "Energy log - Gesamtproduktion", DeviceKey.F2050, "u32", 10, "kWh", "energy", "total_increasing", verification="confirmed", note="Existing controller counter. Verified against the NIBE energy log on the tested unit.", invalid_raw_values=(0xFFFFFFFF,)),
-    _input("total_consumption", 3823, "Gesamtverbrauch", "Energy log - Gesamtverbrauch", DeviceKey.F2050, "u32", 10, "kWh", "energy", "total_increasing", verification="confirmed", note="Existing controller counter. Verified against the NIBE energy log on the tested unit.", invalid_raw_values=(0xFFFFFFFF,)),
+    _input("total_production", 3821, "Gesamtproduktion", "Energy log - Gesamtproduktion",
+           DeviceKey.F2050, "u32", 10,
+           unit="kWh", device_class="energy", state_class="total_increasing",
+           verification="confirmed", note="Existing controller counter. Verified against the NIBE energy log on the tested unit.",
+           invalid_raw_values=(0xFFFFFFFF,)),
+    _input("total_consumption", 3823, "Gesamtverbrauch", "Energy log - Gesamtverbrauch",
+           DeviceKey.F2050, "u32", 10,
+           unit="kWh", device_class="energy", state_class="total_increasing",
+           verification="confirmed", note="Existing controller counter. Verified against the NIBE energy log on the tested unit.",
+           invalid_raw_values=(0xFFFFFFFF,)),
 
     # F2050 compressor and refrigerant circuit (EB101/EP14).
     _input("bp8_dew_temperature", 550, "Niederdruck (EB101 BP8 dew)", "BP8 Taupunkttemperatur", DeviceKey.F2050, "s16", 10, "°C", "temperature", verification="confirmed"),
@@ -199,7 +207,11 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     _input("compressor_frequency", 1803, "Aktuelle Verdichterfrequenz (EB101)", "Verdichter Frequenz aktuell", DeviceKey.F2050, "s16", 10, "Hz", "frequency", verification="probable", invalid_raw_values=(-32768, 32767)),
     _input("compressor_frequency_requested", 1854, "Angeforderte Verdichterfrequenz (EB101)", "Verdichter Frequenz angefordert", DeviceKey.F2050, "u8", 1, "Hz", "frequency", verification="confirmed"),
     _input("defrost_raw", 1805, "Enteisung (EB101)", "Abtauung Detail", DeviceKey.F2050, "u8", device_class="enum", state_class=None, verification="confirmed", note="0=off, 1=active, 2=passive per NIBE. Detailed modes verified on site."),
-    _input("compressor_power_eb101", 1806, "Leistung (EB101-EP14)", "Aktuelle thermische Leistung", DeviceKey.F2050, "u8", 1, "kW", "power", verification="confirmed", note="Current COP verified on this installation.", invalid_raw_values=(255,)),
+    _input("compressor_power_eb101", 1806, "Leistung (EB101-EP14)", "Aktuelle thermische Leistung",
+           DeviceKey.F2050, "u8", 1,
+           unit="kW", device_class="power", state_class="measurement",
+           verification="confirmed", note="Current COP verified on this installation.",
+           invalid_raw_values=(255,)),
     _input("dhw_diverter_qn10", 2196, "Umschaltventil Brauchwasser (QN10)", "Umschaltventil", DeviceKey.VVM, "u8", device_class="enum", state_class=None, verification="confirmed", note="QN10 verified on site. 0=heating, 1=domestic hot water.", invalid_raw_values=(255,)),
 
     # Energy-log values remain separate from the current-power COP.
@@ -207,8 +219,15 @@ REGISTERS: tuple[RegisterSpec, ...] = (
     _input("energy_dhw_produced_last_hour", 2285, "Energieprotokoll – Erzeugte Energie für Brauchwasser in der letzten Stunde", "Energy log - Produktion Brauchwasser letzte Stunde", DeviceKey.F2050, "u32", 100, "kWh", state_class=None, verification="probable", note="NIBE describes this as last/current-hour energy; the register can legitimately remain unchanged between log updates."),
     _input("energy_heat_consumed_last_hour", 2291, "Energieprotokoll – Energieverbrauch für Heizung in der letzten Stunde", "Energy log - Verbrauch Heizung letzte Stunde", DeviceKey.F2050, "u32", 100, "kWh", state_class=None, verification="probable", invalid_raw_values=(0xFFFFFFFF,)),
     _input("energy_dhw_consumed_last_hour", 2293, "Energieprotokoll – Energieverbrauch für Brauchwasser in der letzten Stunde", "Energy log - Verbrauch Warmwasser letzte Stunde", DeviceKey.F2050, "u32", 100, "kWh", state_class=None, verification="probable", invalid_raw_values=(0xFFFFFFFF,)),
-    _input("energy_power_total_now", 2305, "Energieprotokoll – Tatsächlicher Energieverbrauch", "Aktuelle elektrische Leistung", DeviceKey.F2050, "u32", 100, "kW", "power", verification="confirmed", note="Current COP verified on this installation.", invalid_raw_values=(0xFFFFFFFF,)),
-    _input("energy_power_components_now", 2408, "Energieprotokoll – Tatsächlicher Energieverbrauch, Komponenten", "Aktuelle elektrische Leistung Inneneinheit", DeviceKey.VVM, "u32", 100, "kW", "power", verification="confirmed", note="Live test confirmed this as the components sub-counter. It is not added to register 2305."),
+    _input("energy_power_total_now", 2305, "Energieprotokoll – Tatsächlicher Energieverbrauch", "Aktuelle elektrische Leistung",
+           DeviceKey.F2050, "u32", 100,
+           unit="kW", device_class="power", state_class="measurement",
+           verification="confirmed", note="Current COP verified on this installation.",
+           invalid_raw_values=(0xFFFFFFFF,)),
+    _input("energy_power_components_now", 2408, "Energieprotokoll – Tatsächlicher Energieverbrauch, Komponenten", "Aktuelle elektrische Leistung Inneneinheit",
+           DeviceKey.VVM, "u32", 100,
+           unit="kW", device_class="power", state_class="measurement",
+           verification="confirmed", note="Live test confirmed this as the components sub-counter. It is not added to register 2305."),
 )
 
 # Read-only chart inputs. Keep the optional custom points in a separate

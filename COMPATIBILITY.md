@@ -1,6 +1,6 @@
-# Compatibility · 1.0.0
+# Compatibility · 1.0.1
 
-The first stable version retains the functionality tested in RC5. The register mappings come from one installation with a VVM S320 controller, an F2050-6 outdoor unit and an ERS10-400 ventilation unit. See the [test log](KNOWN_ISSUES.md) for individual checks.
+Version 1.0.1 retains the devices, register addresses and units of 1.0.0. The register mappings come from one installation with a VVM S320 controller, an F2050-6 outdoor unit and an ERS10-400 ventilation unit. See the [test log](KNOWN_ISSUES.md) for individual checks.
 
 | Component | Evidence | Scope and limitations |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ The first stable version retains the functionality tested in RC5. The register m
 | Home Assistant Core 2026.12.4 | Reference environment | Requires the native Modbus integration and network access to the controller. |
 | Home Assistant Core 2026.9.0 | Declared minimum | Earlier versions are unsupported. The minimum version has not been tested separately. |
 
-Use [Marketplace or a custom repository link](README.md#install-or-update) on Home Assistant 2026.11 or later. See the same guide for manual installation. The [optional color card](README.md#icons-and-dashboard-colors) is separate from the integration. The operator confirmed the icons in RC5. A clean Marketplace installation of 1.0.0 remains to be verified after publication.
+Use [Marketplace or a custom repository link](README.md#install-or-update) on Home Assistant 2026.11 or later. See the same guide for manual installation. The [optional color card](README.md#icons-and-dashboard-colors) is separate from the integration. The operator confirmed the icons in RC5. The operator confirmed the Marketplace installation (KI-48) and COP statistics (KI-51). See the [Energy dashboard setup](README.md#energy-dashboard) for meter assignments.
 
 ## Scope of control
 

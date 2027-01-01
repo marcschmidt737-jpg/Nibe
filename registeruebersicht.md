@@ -1,4 +1,4 @@
-# NIBE-Registerübersicht für v1.0.0
+# NIBE-Registerübersicht für v1.0.1
 
 ## Herkunft und Leseschlüssel
 
@@ -117,6 +117,8 @@ Die Prüfung der erzeugten `sensor`-Entitäten mit eingeschalteter Diagnose erga
 Historische Stundenwerte dürfen bei jedem neuen Zeitfenster sinken. Sie sind weder laufende Zähler noch Momentanleistungen. Die Nennleistung der F2050 ist eine feste Modellangabe. Textwerte und Aufzählungen eignen sich nicht für numerische Langzeitstatistiken.
 
 ## Energie und COP
+
+I2305 (Stromaufnahme der Anlage), I2408 (elektrischer Anteil der Inneneinheit) und I1806 (Wärmeabgabe) melden `power` mit `measurement` in kW. I2408 ist in I2305 enthalten und wird weder zum Gesamtverbrauch noch zum Nenner des COP addiert. I3823 zählt elektrische Energie, I3821 erzeugte Wärme. Beide Zähler melden `energy` mit `total_increasing` in kWh. Die [Einrichtung im Energie-Dashboard](README.md#energie-dashboard) trennt Stromverbrauch und Wärmeerzeugung.
 
 | Zeitraum | Quellen und Einheiten | Berechnung |
 | --- | --- | --- |

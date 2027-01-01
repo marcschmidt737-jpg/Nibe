@@ -321,6 +321,9 @@ Die erste stabile Version übernimmt den getesteten Funktionsstand von RC5 für 
 - Die [Lizenz](LICENSE) erlaubt nun auch den privaten, nichtkommerziellen Dauerbetrieb der unveränderten Integration. Die übrigen Einschränkungen bleiben bestehen.
 - Beim Umstieg von RC5 genügt ein Update mit Neustart. Der bestehende Eintrag, Entitäts-IDs und beide Laufzeitkorrekturen bleiben erhalten. Die Modbus-Abfragen, Schreibbefehle und Berechnungen sind unverändert.
 
-## Geplante nächste Schritte
+## v1.0.1 — Leistung und Energie im Home-Assistant-Dashboard
 
-Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.
+- Für die elektrische Gesamtleistung (I2305), die elektrische Leistung der Inneneinheit (I2408) und die thermische Leistung (I1806) sind Geräteklasse `power`, Zustandsklasse `measurement` und Einheit kW jetzt ausdrücklich hinterlegt. Die Werte entsprechen bereits dem Verhalten von v1.0.0.
+- Ein neuer Test prüft Klassen, Einheiten, Skalierung und Gerätezuordnung der drei Leistungswerte sowie der Zähler I3821 und I3823 bei ausgeblendeter Diagnose.
+- Die [Anleitung](README.md#energie-dashboard) erklärt, wie du die Inneneinheit als Teilverbraucher einrichtest und die erzeugte Wärme separat auswertest. Die Entitäts-IDs und Zählerstände bleiben erhalten.
+- [KI-48 und KI-51](KNOWN_ISSUES.md) sind nach Bestätigung durch den Betreiber abgeschlossen.

@@ -1,8 +1,8 @@
-# Architektur der NIBE-Integration v1.0.0
+# Architektur der NIBE-Integration v1.0.1
 
 ## Verbindung und Geräte
 
-Die erste stabile Version nutzt die ausgelesenen Modbus-Register der [Referenzanlage](COMPATIBILITY.md). Die Integration gruppiert Messwerte nach drei physischen Geräten. Die VVM S320 bleibt für die Anlagenregelung verantwortlich. Die Integration schreibt nur die nachfolgend aufgeführten Einstellungen und Befehle. Sie implementiert keinen eigenen Regelkreis.
+Die Integration nutzt die ausgelesenen Modbus-Register der [Referenzanlage](COMPATIBILITY.md). Die Integration gruppiert Messwerte nach drei physischen Geräten. Die VVM S320 bleibt für die Anlagenregelung verantwortlich. Die Integration schreibt nur die nachfolgend aufgeführten Einstellungen und Befehle. Sie implementiert keinen eigenen Regelkreis.
 
 Ein Konfigurationseintrag beschreibt einen NIBE-Regler mit Host, TCP-Port und Unit-ID. Die Kombination aller drei Werte bildet die eindeutige ID. Der Einrichtungsdialog prüft I1 über eine temporäre Modbus-Unit. Die Integration nutzt anschließend die native Verbindung über `async_get_unit`. Home Assistant verwaltet die gemeinsame Verbindung. Das Zielsystem ist Core 2026.12.4. [Home Assistant zur Modbus-Anbindung](https://contributors.home-assistant.io/core/internals/modbus/)
 

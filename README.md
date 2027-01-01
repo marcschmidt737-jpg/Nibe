@@ -1,12 +1,12 @@
 ![NIBE](https://raw.githubusercontent.com/marcschmidt737-jpg/Nibe/main/custom_components/nibe/brand/logo.png)
 
-# NIBE für Home Assistant · v1.0.0
+# NIBE für Home Assistant · v1.0.1
 
 ## Deutsch
 
 [English](#english) · [Installation](#installation-und-update) · [Raumthermostat](#raumthermostat) · [Kompatibilität](COMPATIBILITY.md) · [Änderungen](CHANGELOG.md)
 
-**Erste stabile Version**
+**Stabile Version** · [Energie-Dashboard einrichten](#energie-dashboard)
 
 **Optionale Anlagenübersicht** · Das [NIBE Dashboard](https://github.com/marcschmidt737-jpg/nibe-Dashboard#in-home-assistant-einrichten) zeigt F2050, VVM S320, Heizkreis und ERS10-400 mit animierten Gerätegrafiken, Verläufen und frei zuweisbaren Entitäten. Die separate Karte lässt sich über den [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=marcschmidt737-jpg&repository=nibe-Dashboard&category=plugin) oder HACS als benutzerdefiniertes Dashboard hinzufügen. Schreibaktionen sind anfangs deaktiviert.
 
@@ -34,7 +34,7 @@ Die [Lizenz](LICENSE) erlaubt den privaten, nichtkommerziellen Dauerbetrieb und 
 
 1. Aktiviere Modbus TCP am NIBE-Regler. Notiere die Adresse, den TCP-Port (meist 502) und die Unit-ID (meist 1).
 2. Öffne den Marketplace über die Schaltfläche oben oder gehe zu **Einstellungen → Marketplace → Über Link hinzufügen**. Verbinde GitHub, falls du dazu aufgefordert wirst. Gib bei **GitHub-Link** die Adresse `https://github.com/marcschmidt737-jpg/Nibe` ein. Wähle **Hinzufügen** und gegebenenfalls den Typ **Integration**.
-3. Öffne NIBE und wähle **Installieren** oder **Aktualisieren**. Nach der Veröffentlichung ist `1.0.0` die erste stabile Version. Vorabversionen kannst du deaktiviert lassen. [Marketplace-Anleitung](https://www.home-assistant.io/integrations/marketplace/)
+3. Öffne NIBE und wähle **Installieren** oder **Aktualisieren**. Prüfe die angebotene Versionsnummer. Vorabversionen kannst du deaktiviert lassen. [Marketplace-Anleitung](https://www.home-assistant.io/integrations/marketplace/)
 4. Starte Home Assistant neu. Öffne bei einer Erstinstallation **Einstellungen → Geräte & Dienste → Integration hinzufügen → NIBE** und gib die Verbindungsdaten ein.
 5. Behalte beim Update den vorhandenen Eintrag. Prüfe anschließend die Version auf der NIBE-Seite. Eigene Namen und bestehende Entitäts-IDs können ältere Bezeichnungen enthalten.
 
@@ -203,6 +203,21 @@ Fehlt ein Zählerwert, ist der zugehörige korrigierte Sensor nicht verfügbar. 
 
 Bei 1.000 erfassten Stunden, 200 Stunden Zuschlag und 2.400 Starts ergeben sich `0h 30min` pro Start. Korrigiere nur dauerhaft verlorene Stunden.
 
+## Energie-Dashboard
+
+Öffne **Einstellungen → Dashboards → Energie → Strom** und füge die Wärmepumpe als Einzelgerät hinzu. Die Zuordnung legst du dort fest. Beim Update von 1.0.0 bleiben die bisherigen Entitäten und Einheiten erhalten.
+
+| Einzelgerät | Leistung (kW) | Energieverbrauch (kWh) |
+| --- | --- | --- |
+| Wärmepumpe gesamt · F2050 | Aktuelle elektrische Leistung (I2305) | Energy log - Gesamtverbrauch (I3823) |
+| Inneneinheit · VVM S320, optional | Aktuelle elektrische Leistung Inneneinheit (I2408) | Beim Speichern den von Home Assistant vorgeschlagenen Integralsensor anlegen oder wiederverwenden. |
+
+**Doppelzählung vermeiden.** Auf der Referenzanlage ist die Inneneinheit in der Gesamtleistung enthalten. Wähle für sie die Wärmepumpe als [übergeordnetes Gerät](https://www.home-assistant.io/docs/energy/individual-devices/#upstream-devices-and-hierarchies). Wenn du nur den Gesamtverbrauch auswerten möchtest, genügt die erste Zeile.
+
+**Wärmeerzeugung separat anzeigen.** Die F2050 liefert „Aktuelle thermische Leistung“ (I1806, kW) und „Energy log - Gesamtproduktion“ (I3821, kWh). Beide messen Wärme. Eine Zuordnung als Solarerzeugung würde die Strombilanz verfälschen. Zeige beide Werte auf einer Entitätenkarte oder im [NIBE Dashboard](https://github.com/marcschmidt737-jpg/nibe-Dashboard) an.
+
+**Ein Sensor fehlt in der Auswahl?** Prüfe zuerst das Feld. Alle drei Leistungswerte verwenden `power` und `measurement` in kW. Die beiden Zähler verwenden `energy` und `total_increasing` in kWh. Prüfe unter **Entwicklerwerkzeuge → Zustände** die Attribute und unter **Statistik** mögliche Fehler. [Home Assistant erklärt die Voraussetzungen und die Berechnung aus Leistung](https://www.home-assistant.io/docs/energy/faq/).
+
 ## Messwerte verstehen
 
 - **Heizkreis.** Die Spreizung ist Vorlauf minus Rücklauf (BT2 − BT3) in °C. I1975 zeigt bei 0 keinen Alarm, bei 221 Niederdruckalarm und sonst die Alarmnummer. Der [GP6-Status I2128](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=34) war an der Referenzanlage nicht verfügbar und wird nicht abgefragt.
@@ -233,7 +248,7 @@ In einer Home-Assistant-Entwicklungsumgebung mit Modbus-Abhängigkeiten startet 
 
 [Deutsch](#deutsch) · [Install or update](#install-or-update) · [Room thermostat](#room-thermostat) · [Compatibility](COMPATIBILITY.md) · [Changelog](CHANGELOG.md)
 
-**NIBE for Home Assistant · v1.0.0 · First stable version**
+**NIBE for Home Assistant · v1.0.1 · Stable** · [Set up the Energy dashboard](#energy-dashboard)
 
 **Optional system overview** · The [NIBE Dashboard](https://github.com/marcschmidt737-jpg/nibe-Dashboard#in-home-assistant-einrichten) brings the F2050, VVM S320, heating circuit and ERS10-400 together with animated equipment, history charts and configurable entity mappings. Add the separate card as a custom dashboard repository in the [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=marcschmidt737-jpg&repository=nibe-Dashboard&category=plugin) or HACS. Controls are off by default. The dashboard interface and setup instructions are in German.
 
@@ -261,7 +276,7 @@ The [license](LICENSE) permits private, noncommercial use of the unmodified inte
 
 1. Enable Modbus TCP on the controller. Record its host, TCP port (usually 502) and unit ID (usually 1).
 2. Use the Marketplace button above or go to **Settings → Marketplace → Add from link**. Connect GitHub if prompted. Paste the custom repository URL `https://github.com/marcschmidt737-jpg/Nibe` under **GitHub link**. Select **Add**. If asked for the type, choose **Integration**.
-3. Open NIBE and choose **Install** or **Update**. Once published, select stable version `1.0.0`. Pre-release updates are optional. [Marketplace guide](https://www.home-assistant.io/integrations/marketplace/)
+3. Open NIBE and choose **Install** or **Update**. Check the version offered. Pre-release updates are optional. [Marketplace guide](https://www.home-assistant.io/integrations/marketplace/)
 4. Restart Home Assistant. For a new installation, open **Settings → Devices & services → Add integration → NIBE** and enter the connection details.
 5. When updating, keep the existing configuration entry. Check the version on the NIBE page. User-defined names and existing entity IDs may retain previous wording.
 
@@ -429,6 +444,21 @@ If a counter is unavailable, its corrected sensor is unavailable too. The hot wa
 - Averages are unavailable without a valid start count or with zero starts. The source counts whole hours. Early in the day the displayed average can remain `0h 00min` until the next hour increment.
 
 For example, 1,000 recorded hours plus a 200-hour correction and 2,400 starts give `0h 30min` per start. Only correct persistent counter drops.
+
+## Energy dashboard
+
+Go to **Settings → Dashboards → Energy → Electricity** and add the heat pump as an individual device. Assign the readings there. Upgrading from 1.0.0 preserves existing entities and units.
+
+| Individual device | Power (kW) | Energy consumption (kWh) |
+| --- | --- | --- |
+| Heat pump total · F2050 | Aktuelle elektrische Leistung (I2305) | Energy log - Gesamtverbrauch (I3823) |
+| Indoor unit · VVM S320, optional | Aktuelle elektrische Leistung Inneneinheit (I2408) | When saving, create or reuse the integral sensor suggested by Home Assistant. |
+
+**Avoid double counting.** On the reference installation, the total includes the indoor unit. Select the heat pump as its [upstream device](https://www.home-assistant.io/docs/energy/individual-devices/#upstream-devices-and-hierarchies). For total consumption alone, use just the first row.
+
+**Show heat output separately.** The F2050 reports “Aktuelle thermische Leistung” (I1806, kW) and “Energy log - Gesamtproduktion” (I3821, kWh). Both measure heat. Adding them as solar generation would distort the electricity balance. Display them on an entities card or the [NIBE Dashboard](https://github.com/marcschmidt737-jpg/nibe-Dashboard).
+
+**Missing a sensor?** Check the selected field first. All three power readings use `power` and `measurement` in kW. The two meters use `energy` and `total_increasing` in kWh. Check **Developer tools → States** for the attributes and **Statistics** for errors. See [Home Assistant's requirements and power integration guide](https://www.home-assistant.io/docs/energy/faq/).
 
 ## Interpret the readings
 

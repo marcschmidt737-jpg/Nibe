@@ -1,11 +1,10 @@
-# Prüfplan und bekannte Einschränkungen für v1.0.0
+# Prüfplan und bekannte Einschränkungen für v1.0.1
 
-Die erste stabile Version übernimmt den Funktionsstand von RC5. Der Betreiber hat alle drei Module sowie die Darstellung der Symbole bestätigt. Die Rückmeldungen gelten für die [Referenzanlage](COMPATIBILITY.md). Die [Lizenz](LICENSE) erlaubt auch den unveränderten privaten, nichtkommerziellen Dauerbetrieb.
+Mit der Bestätigung von KI-48 und KI-51 sind die letzten offenen Prüfungen für v1.0.0 abgeschlossen. Der Betreiber hat alle drei Module sowie die Darstellung der Symbole bestätigt. Die Rückmeldungen gelten für die [Referenzanlage](COMPATIBILITY.md). Die [Lizenz](LICENSE) erlaubt auch den unveränderten privaten, nichtkommerziellen Dauerbetrieb.
 
-## Zwei offene Prüfungen
+## Prüfstand
 
-- [ ] **KI-48 · Öffentlicher Installationstest** – Nach der Veröffentlichung über „Über Link hinzufügen“ im Marketplace ohne Vorabversionen installieren. Nach dem Neustart Version 1.0.0 und alle drei Geräte prüfen. Beim Update von RC5 den vorhandenen Eintrag behalten und den Erhalt der Entitäts-IDs und beider Korrekturen prüfen.
-- [ ] **KI-51 · COP und Statistik** – Während des Betriebs numerischen COP und Langzeitstatistik prüfen. Im Stillstand sollte `status_text` auf „inaktiv“ wechseln und keine Nullmessung entstehen.
+Für die Referenzanlage sind keine weiteren Prüfungen aus der bisherigen Liste offen. KI-40 bleibt zurückgestellt. Die [Einrichtung des Energie-Dashboards](README.md#energie-dashboard) ist anlagenspezifisch.
 
 ## Voraussetzungen und Grenzen
 
@@ -63,8 +62,10 @@ Die erste stabile Version übernimmt den Funktionsstand von RC5. Der Betreiber h
 - [x] **KI-45 · Spreizung** – BT2 minus BT3 stimmt mit der angezeigten Spreizung überein.
 - [x] **KI-46 · Raumeinfluss Faktor** – H210 ist in Zehntelschritten unabhängig vom Modus einstellbar.
 - [x] **KI-47 · Wechsel auf Auto** – Das Zurücksetzen auf 20 °C vor dem Abschalten des Raumeinflusses wurde im Betrieb bestätigt.
+- [x] **KI-48 · Öffentlicher Installationstest** – Der Betreiber hat die Installation über den Marketplace bestätigt.
 - [x] **KI-49 · Wechsel auf Heizen** – Beim Wechsel von Auto auf Heizen startet der Regler mit dem gültigen BT50-Wert.
 - [x] **KI-50 · Brauchwasserlaufzeit** – Der unveränderte Stundenzähler I1493 ist bestätigt. Auch der zugehörige lokale Zuschlag ist bestätigt (KI-53).
+- [x] **KI-51 · COP und Statistik** – Der Betreiber hat die COP-Anzeige, das Verhalten im Stillstand und die Statistik geprüft und als gelöst bestätigt.
 - [x] **KI-52 · Filtertaster** – Sperre bei fehlendem Filteralarm und Anzeige auf der Dashboard-Karte bestätigt.
 - [x] **Umschaltventil und Unterzähler** – I2196 zeigt 0 als Heizung und 1 als Brauchwasser. I2408 erscheint unter den regulären Sensoren der VVM.
 - [x] **Bestätigte Sensoren** – Verdichter Status Detail, Gradminuten, Taupunkttemperatur, angeforderte Verdichterfrequenz, Abtauung, Kondensatordruck, Verdichterstunden und Starts sind regulär sichtbar. Die Stundenquelle ist bestätigt. Die historische Korrektur bleibt individuell.
