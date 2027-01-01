@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from modbus_connection import ModbusTcpParams
 from homeassistant.components.modbus import async_get_unit
 
-from .const import CONF_RUNTIME_OFFSET, CONF_UNIT_ID, DOMAIN, PLATFORMS
+from .const import CONF_DHW_RUNTIME_OFFSET, CONF_RUNTIME_OFFSET, CONF_UNIT_ID, DOMAIN, PLATFORMS
 from .coordinator import NibeCoordinator
 from .registers import CONTROL_ONLY_KEYS, DEVICE_INFO_ONLY_KEYS, NUMBER_KEYS, REGISTERS_BY_KEY
 
@@ -104,7 +104,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: NibeConfigEntry) -> boo
 
 def _setup_options(entry: NibeConfigEntry) -> dict[str, object]:
     """Only platform configuration changes require a reload."""
-    return {key: val for key, val in entry.options.items() if key != CONF_RUNTIME_OFFSET}
+    return {key: val for key, val in entry.options.items() if key not in (CONF_RUNTIME_OFFSET, CONF_DHW_RUNTIME_OFFSET)}
 
 
 async def _async_update_listener(

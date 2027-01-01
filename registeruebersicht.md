@@ -1,4 +1,4 @@
-# NIBE-Registerübersicht für v1.0.0-rc.3
+# NIBE-Registerübersicht für v1.0.0-rc.4
 
 ## Herkunft und Leseschlüssel
 
@@ -8,8 +8,8 @@ Die [Matrix](registermatrix.csv) enthält die 893 Datensätze des Anlagenexports
 
 Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F2050 und ERS 1/AZ30 für die ERS10-400. Die VVM S320 stellt auch gemeinsame Anlagenwerte bereit. Die Zuordnung zur Gerätekarte beschreibt allein die Anzeige in Home Assistant.
 
-- `confirmed` steht für eine bestätigte Ablesung, Codierung oder dokumentierte Quelle. 50 der 96 Lesequellen tragen diesen Status.
-- `probable` kennzeichnet 28 plausible Zuordnungen mit offenen Praxisfragen. Bei 18 weiteren aktiven Quellen ist die Bedeutung oder die installierte Variante noch offen (`unknown`).
+- `confirmed` steht für eine bestätigte Ablesung, Codierung oder dokumentierte Quelle. 72 der 96 Lesequellen tragen diesen Status.
+- `probable` kennzeichnet 12 plausible Zuordnungen mit offenen Praxisfragen. Bei 12 weiteren aktiven Quellen ist die Bedeutung oder die installierte Variante noch offen (`unknown`).
 - `excluded` kennzeichnet ausgeschlossene oder entfernte Quellen. Eine Lesebestätigung gibt keine Schreibrechte. Nur die in der [Architektur](architektur.md) aufgeführten Holding-Register haben Bedienelemente.
 
 ## VVM S320
@@ -55,7 +55,7 @@ NIBE beschreibt GP6 als [zweite Heizungsumwälzpumpe](https://assetstore.nibe.se
 
 ### Raumeinfluss und NAT
 
-Die [NIBE-Registerübersicht](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=8) bestätigt BT50 an I26. Die [Registerliste, Seiten 42 und 43](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=42) unterscheidet H202 für die Aktivierung, H206 für den Sollwert und H210 für den Faktor. Das gesonderte Zonenregister H2505 bleibt unberührt. Die Anzeige von H202 ist bestätigt. Die Wirkung von H206 bleibt separat zu prüfen.
+Die [NIBE-Registerübersicht](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=8) bestätigt BT50 an I26. Die [Registerliste, Seiten 42 und 43](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=42) unterscheidet H202 für die Aktivierung, H206 für den Sollwert und H210 für den Faktor. Das gesonderte Zonenregister H2505 bleibt unberührt. Anzeige und Bedienung von H202, H206 und H210 sind im Betrieb bestätigt.
 
 Für „Aus“ ist die Betriebsart entscheidend. Laut [NIBE, Seite 12](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=12) wirkt H181 auf die Heizfreigabe im manuellen Modus. Die Registerliste unterscheidet [H237 für eine externe Vorgabe](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=43) und [H2743 für die Betriebsart](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=73). Diese drei Register bleiben schreibgeschützt. Beim Wechsel Auto → Heizen werden der aktuelle BT50-Wert geprüft und nach Aktivierung von H202 als H206 gesetzt. Beim Wechsel von Heizen auf Auto am HA-Thermostat setzt die Integration zuerst H206 auf 20 °C (Rohwert 200) und bestätigt den Wert vor dem Abschalten des Raumeinflusses.
 
@@ -80,30 +80,32 @@ Der Export führt I364 als S135-BT77 mit s16 ÷ 10 °C. Auch die [NIBE-Registerl
 | I1805 | Abtauung | Die Detailwerte 0 = inaktiv, 1 = aktiv und 2 = passiv sind im Livetest verifiziert und unter Sensoren sichtbar. Der Binärsensor ist bei 1 und 2 an. „Abtauung Detail“ zeigt den Modus als Text und den Code in `raw_value`. [NIBE, S. 10](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10) |
 | I141, I1484 | Verdichter Status und Verdichter Status Detail | I141 verwendet Faktor 100. I1484 ist ein bestätigter regulärer Sensor. 20 = Standby, 40 = Abtauung, 60 = Heizbetrieb. |
 | I1489, I1491 | Verdichter Starts und Verdichter Laufzeit gesamt | Jeweils u32, Faktor 1, am Gerät bestätigt. Die Einheit von I1491 ist hier Stunden. |
-| I1493 | Verdichter Laufzeit gesamt Brauchwasser | EB101-EP14, u32, Faktor 1, h. Separater Abruf. Teilmenge von I1491 ohne lokalen Zuschlag. |
+| I1493 | Verdichter Laufzeit gesamt Brauchwasser | EB101-EP14, u32, Faktor 1, h. Separater Abruf. Bestätigte Teilmenge von I1491. Eigener Korrektursensor ab RC4. |
 | I1968 | Ventilatorstufe | Regulärer Sensor. Stufe × 10 %.  |
 
 ### Verdichter Status und Laufzeit
 
 I141 verwendet die ursprüngliche Hz-Umrechnung u16 ÷ 100. Das Ergebnis 0 bedeutet Aus und 1 An. Der bislang unterstützte Rohwert 1 wird ebenfalls als An erkannt. Bei fehlendem oder uneindeutigem Wert verwendet die Integration I1803. 0 Hz bedeutet Aus, positive Frequenz An. Ohne gültige Quelle bleibt der Sensor nicht verfügbar. Die Attribute `status_register`, `status_code` und `status_text` zeigen die verwendete Quelle und den Zustand. Weil [NIBE I141 als Frequenzgrenze führt](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=3), ist der Abgleich mit dem Regler weiterhin sinnvoll.
 
-Die über die NIBE-Optionen bestätigte Korrektur ersetzt den bisherigen absoluten Zuschlag zur Betriebszeit I1491. „Verdichter Laufzeit Ø“ teilt die korrigierten Stunden durch I1489. „Verdichter Laufzeit heute Ø“ verwendet die Differenz der unveränderten Stundenstände geteilt durch die Differenz der Startzähler seit der ersten gültigen Messung des lokalen Tages. Beide Anzeigen umfassen alle Betriebsarten und runden auf ganze Minuten, etwa `1h 00min`. Ohne Starts gibt es keinen Mittelwert. Das Stundenregister liefert nur ganze Stunden. Eine kurze Laufzeit kann zunächst als `0h 00min` erscheinen.
+Unter NIBE → Konfigurieren gibt es zwei getrennte Korrekturen. Die erste gilt für I1491, die zweite für I1493. Jede Bestätigung ersetzt nur den jeweiligen Zuschlag. Der neue Sensor „Verdichter Laufzeit gesamt Brauchwasser korrigiert“ addiert den Brauchwasserzuschlag lokal zu I1493. Die Originalstände und Mittelwerte bleiben von diesem Zuschlag unberührt.
+
+„Verdichter Laufzeit Ø“ teilt die korrigierten Gesamtstunden durch I1489. „Verdichter Laufzeit heute Ø“ verwendet die Differenz der unveränderten Stundenstände geteilt durch die Differenz der Startzähler seit der ersten gültigen Messung des lokalen Tages. Beide Anzeigen umfassen alle Betriebsarten und runden auf ganze Minuten, etwa `1h 00min`. Ohne Starts gibt es keinen Mittelwert. Das Stundenregister liefert nur ganze Stunden. Eine kurze Laufzeit kann zunächst als `0h 00min` erscheinen.
 
 ### Ventilator
 
 Die [Registerliste der S-Serie](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=33) führt I1968 als Lüftergeschwindigkeit von Modul 0 der Wärmepumpe 1. Für ein anderes Regelsystem nennt NIBE einen u8-Stufenwert für EB101-EP14. [SMO-40-Registertabelle, Seite 18](https://headless.nibe.eu/download/18.9a97aba184a9b5f272c79/1669796426064/Modbus%2040%20NIBE%20SMO%2040.pdf#page=18)
 
-Nach Betreibervorgabe wird jede Stufe als 10 % angezeigt. Der Rohwert 2 ergibt 20 %, 7 ergibt 70 %. Nur 0 bis 10 sind zulässig. Eine Messung der tatsächlichen Drehzahl liegt damit weiterhin nicht vor. I556, I557 und I1974 entfielen nach dauerhaftem Nullwert. I301, I302, I551, I1481, I1802 und I1902 bleiben wie zuvor aus dem Leseplan entfernt.
+Die Anzeige von 10 % je Stufe ist im Betrieb bestätigt. Der Rohwert 2 ergibt 20 %, 7 ergibt 70 %. Nur 0 bis 10 sind zulässig. Eine Messung der tatsächlichen Drehzahl liegt damit weiterhin nicht vor. I556, I557 und I1974 entfielen nach dauerhaftem Nullwert. I301, I302, I551, I1481, I1802 und I1902 bleiben wie zuvor aus dem Leseplan entfernt.
 
 ## Zustandsklassen
 
-Die Prüfung der erzeugten `sensor`-Entitäten mit eingeschalteter Diagnose ergab im vorherigen Stand 21 Sensoren ohne Zustandsklasse. Im aktuellen Stand haben 44 von 62 Sensoren eine Klasse. Grundlage ist die [Home-Assistant-Dokumentation zu Zustandsklassen](https://contributors.home-assistant.io/core/entities/sensor/#state-classes).
+Die Prüfung der erzeugten `sensor`-Entitäten mit eingeschalteter Diagnose ergab im vorherigen Stand 21 Sensoren ohne Zustandsklasse. Im aktuellen Stand haben 45 von 63 Sensoren eine Klasse. Grundlage ist die [Home-Assistant-Dokumentation zu Zustandsklassen](https://contributors.home-assistant.io/core/entities/sensor/#state-classes).
 
 | Klasse | Anzahl | Bedeutung |
 | --- | ---: | --- |
 | `measurement` | 34 | Momentanwerte einschließlich „COP aktuell“. Inaktive Zeiträume liefern keinen COP-Messwert. |
 | `total_increasing` | 9 | Steigende Zähler einschließlich Verdichterstarts sowie I1491 und I1493. |
-| `total` | 1 | Korrigierte Laufzeit, da auch ein kleinerer Zuschlag möglich ist. |
+| `total` | 2 | Beide korrigierten Laufzeiten, da auch ein kleinerer Zuschlag möglich ist. |
 | Keine | 18 | 7 Aufzählungen, 2 Alarmanzeigen, 3 formatierte Zeitanzeigen, 5 historische Stundenwerte und 1 feste Werksangabe. |
 
 Historische Stundenwerte dürfen bei jedem neuen Zeitfenster sinken. Sie sind weder laufende Zähler noch Momentanleistungen. Die Nennleistung der F2050 ist eine feste Modellangabe. Textwerte und Aufzählungen eignen sich nicht für numerische Langzeitstatistiken.
@@ -112,7 +114,7 @@ Historische Stundenwerte dürfen bei jedem neuen Zeitfenster sinken. Sie sind we
 
 | Zeitraum | Quellen und Einheiten | Berechnung |
 | --- | --- | --- |
-| Bestehender Zählerstand | I3821 Energy log - Gesamtproduktion, I3823 Energy log - Gesamtverbrauch | Jeweils u32 ÷ 10 kWh, Zustandsklasse `total_increasing`. Ab der ersten gültigen Messung erscheinen die Stände der Anlage auf der F2050. Die genaue Systemgrenze ist noch offen. |
+| Bestehender Zählerstand | I3821 Energy log - Gesamtproduktion, I3823 Energy log - Gesamtverbrauch | Jeweils u32 ÷ 10 kWh, Zustandsklasse `total_increasing`. Ab der ersten gültigen Messung erscheinen die Stände der Anlage auf der F2050. Beide Stände und ihr Quotient sind an der Referenzanlage bestätigt. |
 | Aktuell | I1806 Aktuelle thermische Leistung und I2305 Aktuelle elektrische Leistung, beide in kW | COP aktuell = I1806 ÷ I2305, nur bei positiver elektrischer Leistung. Bei Null als Ergebnis oder elektrischer Leistung bleibt der Messwert leer und `status_text` zeigt „inaktiv“. Lesefehler ergeben keine Anzeige. |
 | Stundenfenster | I2283 und I2285 für Erzeugung sowie I2291 und I2293 für Verbrauch | Jeweils u32 ÷ 100 kWh. Die F2050 zeigt beide Betriebsarten und die Summe der erzeugten Energie. I2299 und I2301 entfallen. |
 | Wärmemenge gesamt | I1575 und I1577, u32 ÷ 10 kWh | Auf der F2050 getrennt nach Warmwasser und Heizung, jeweils einschließlich interner Zusatzheizung. |

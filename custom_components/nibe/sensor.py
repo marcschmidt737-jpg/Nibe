@@ -74,6 +74,7 @@ async def async_setup_entry(
     entities.append(NibeCurrentCopSensor(coordinator))
     entities.append(NibeHeatRecoverySensor(coordinator))
     entities.append(NibeCorrectedRuntimeSensor(coordinator))
+    entities.append(NibeCorrectedRuntimeSensor(coordinator, dhw=True))
     entities.append(NibeAverageRuntimeSensor(coordinator, today=False))
     entities.append(NibeAverageRuntimeSensor(coordinator, today=True))
     entities.append(NibeLongTermCopSensor(coordinator))
@@ -177,13 +178,14 @@ class NibeSpreadSensor(NibeLocalEntity, SensorEntity):
         return round(supply - returning, 1)
 
 
-def _corrected_hours(coordinator: NibeCoordinator) -> int | None:
-    """Apply the absolute local correction once, only to the lifetime reading."""
+def _corrected_hours(coordinator: NibeCoordinator, *, dhw: bool = False) -> int | None:
+    """Apply only the selected counter's local correction."""
     data = coordinator.data
-    runtime = data.readings.get("compressor_runtime") if data else None
+    key = "compressor_runtime_dhw" if dhw else "compressor_runtime"
+    runtime = data.readings.get(key) if data else None
     if runtime is None or runtime.error or runtime.raw_value is None:
         return None
-    return runtime.raw_value + coordinator.runtime_offset
+    return runtime.raw_value + (coordinator.dhw_runtime_offset if dhw else coordinator.runtime_offset)
 
 
 class NibeCorrectedRuntimeSensor(NibeLocalEntity, SensorEntity):
@@ -194,10 +196,12 @@ class NibeCorrectedRuntimeSensor(NibeLocalEntity, SensorEntity):
     _attr_native_unit_of_measurement = "h"
     _attr_suggested_display_precision = 0
 
-    def __init__(self, coordinator: NibeCoordinator) -> None:
+    def __init__(self, coordinator: NibeCoordinator, *, dhw: bool = False) -> None:
+        self._dhw = dhw
         super().__init__(
-            coordinator, DeviceKey.F2050, "corrected_runtime",
-            "Verdichter Laufzeit gesamt korrigiert",
+            coordinator, DeviceKey.F2050, "corrected_runtime_dhw" if dhw else "corrected_runtime",
+            "Verdichter Laufzeit gesamt Brauchwasser korrigiert" if dhw
+            else "Verdichter Laufzeit gesamt korrigiert",
         )
 
     @property
@@ -206,11 +210,16 @@ class NibeCorrectedRuntimeSensor(NibeLocalEntity, SensorEntity):
 
     @property
     def native_value(self) -> int | None:
-        return _corrected_hours(self.coordinator)
+        return _corrected_hours(self.coordinator, dhw=self._dhw)
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
-        return {"correction_hours": self.coordinator.runtime_offset, "source_registers": [1491]}
+        return {
+            "correction_hours": (
+                self.coordinator.dhw_runtime_offset if self._dhw else self.coordinator.runtime_offset
+            ),
+            "source_registers": [1493 if self._dhw else 1491],
+        }
 
 
 class NibeAverageRuntimeSensor(NibeLocalEntity, SensorEntity):

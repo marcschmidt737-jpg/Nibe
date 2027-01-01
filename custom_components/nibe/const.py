@@ -13,6 +13,7 @@ CONF_SHOW_DIAGNOSTICS = "show_diagnostics"
 CONF_ENABLE_VERIFIED_CONTROLS = "enable_verified_controls"
 CONF_VVM_WRITES = "vvm_write_enabled"
 CONF_ERS_WRITES = "ers_write_enabled"
+CONF_DHW_RUNTIME_OFFSET = "compressor_dhw_runtime_offset_hours"
 CONF_RUNTIME_OFFSET = "compressor_runtime_offset_hours"
 MAX_RUNTIME_OFFSET = 1_000_000
 VENTILATION_MODES = {0: "Normal", 1: "Stufe 1", 2: "Stufe 2", 3: "Stufe 3", 4: "Stufe 4"}

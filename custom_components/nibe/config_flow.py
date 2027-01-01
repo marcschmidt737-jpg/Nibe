@@ -15,6 +15,7 @@ from modbus_connection import ModbusError, ModbusTcpParams
 from .const import (
     CONF_ENABLE_VERIFIED_CONTROLS,
     CONF_ERS_WRITES,
+    CONF_DHW_RUNTIME_OFFSET,
     CONF_RUNTIME_OFFSET,
     CONF_SHOW_DIAGNOSTICS,
     CONF_UNIT_ID,
@@ -97,11 +98,12 @@ class NibeOptionsFlow(config_entries.OptionsFlow):
     """Keep calibration separate from connection and permission settings."""
 
     _pending_hours: int | None = None
+    _dhw: bool = False
 
     async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
         """Choose an independent options workflow."""
         return self.async_show_menu(
-            step_id="init", menu_options=["settings", "runtime"]
+            step_id="init", menu_options=["settings", "runtime", "dhw_runtime"]
         )
 
     async def async_step_settings(self, user_input: dict | None = None) -> FlowResult:
@@ -127,18 +129,29 @@ class NibeOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id="settings", data_schema=schema)
 
     async def async_step_runtime(self, user_input: dict | None = None) -> FlowResult:
-        """Collect a temporary value in a blank input, never a saved default."""
+        return await self._async_runtime_form(user_input, dhw=False)
+
+    async def async_step_dhw_runtime(self, user_input: dict | None = None) -> FlowResult:
+        return await self._async_runtime_form(user_input, dhw=True)
+
+    @property
+    def _offset_key(self) -> str:
+        return CONF_DHW_RUNTIME_OFFSET if self._dhw else CONF_RUNTIME_OFFSET
+
+    async def _async_runtime_form(self, user_input: dict | None, *, dhw: bool) -> FlowResult:
+        """Choose the counter explicitly and never prefill the stored adjustment."""
+        self._dhw = dhw
         self._pending_hours = None
         errors = {}
         if user_input is not None:
-            hours = user_input["hours"]
-            if 0 <= hours <= MAX_RUNTIME_OFFSET and int(hours) == hours:
+            hours = user_input.get("hours")
+            if type(hours) in (float, int) and 0 <= hours <= MAX_RUNTIME_OFFSET and int(hours) == hours:
                 self._pending_hours = int(hours)
                 return await self.async_step_confirm_runtime()
             errors["hours"] = "invalid_hours"
 
         return self.async_show_form(
-            step_id="runtime",
+            step_id="dhw_runtime" if dhw else "runtime",
             data_schema=vol.Schema({
                 vol.Required("hours"): NumberSelector(
                     NumberSelectorConfig(
@@ -148,7 +161,7 @@ class NibeOptionsFlow(config_entries.OptionsFlow):
                 )
             }),
             description_placeholders={
-                "current": str(self.config_entry.options.get(CONF_RUNTIME_OFFSET, 0))
+                "current": str(self.config_entry.options.get(self._offset_key, 0))
             },
             errors=errors,
             last_step=False,
@@ -157,23 +170,27 @@ class NibeOptionsFlow(config_entries.OptionsFlow):
     async def async_step_confirm_runtime(self, user_input: dict | None = None) -> FlowResult:
         """Show the exact hours before updating local options."""
         if self._pending_hours is None:
-            return await self.async_step_runtime()
+            return await self._async_runtime_form(None, dhw=self._dhw)
         return self.async_show_menu(
-            step_id="confirm_runtime",
+            step_id="confirm_dhw_runtime" if self._dhw else "confirm_runtime",
             description_placeholders={"hours": str(self._pending_hours)},
             menu_options=["apply_runtime", "cancel_runtime"],
         )
+
+    async def async_step_confirm_dhw_runtime(self, user_input: dict | None = None) -> FlowResult:
+        """Render the confirmation again if Home Assistant resumes the flow."""
+        return await self.async_step_confirm_runtime(user_input)
 
     async def async_step_apply_runtime(self, user_input: dict | None = None) -> FlowResult:
         """Replace the stored offset only after explicit confirmation."""
         hours, self._pending_hours = self._pending_hours, None
         if hours is None:
-            return await self.async_step_runtime()
+            return await self._async_runtime_form(None, dhw=self._dhw)
         return self.async_create_entry(
-            title="", data={**self.config_entry.options, CONF_RUNTIME_OFFSET: hours}
+            title="", data={**self.config_entry.options, self._offset_key: hours}
         )
 
     async def async_step_cancel_runtime(self, user_input: dict | None = None) -> FlowResult:
         """Discard the draft without changing any option."""
         self._pending_hours = None
-        return await self.async_step_runtime()
+        return await self._async_runtime_form(None, dhw=self._dhw)

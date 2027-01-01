@@ -24,7 +24,8 @@
         "title": "NIBE-Optionen",
         "menu_options": {
           "settings": "Einstellungen",
-          "runtime": "Korrektur Verdichterbetriebszeit"
+          "runtime": "Korrektur Verdichterbetriebszeit",
+          "dhw_runtime": "Korrektur Verdichterbetriebszeit Brauchwasser"
         }
       },
       "settings": {
@@ -46,6 +47,22 @@
       "confirm_runtime": {
         "title": "Korrektur bestätigen",
         "description": "Soll die Korrektur von **{hours} h** wirklich gespeichert werden? Sie ersetzt den bisherigen Zuschlag in Home Assistant. Der Zähler der Wärmepumpe bleibt unverändert.",
+        "menu_options": {
+          "apply_runtime": "Ja",
+          "cancel_runtime": "Abbrechen"
+        }
+      },
+      "dhw_runtime": {
+        "title": "Korrektur Verdichterbetriebszeit Brauchwasser",
+        "description": "Für Brauchwasser sind aktuell {current} h hinterlegt. Gib die insgesamt fehlenden Brauchwasserstunden ein. Mit 0 entfernst du nur diese Korrektur.",
+        "data": {
+          "hours": "Fehlende Stunden insgesamt"
+        },
+        "submit": "OK"
+      },
+      "confirm_dhw_runtime": {
+        "title": "Brauchwasserkorrektur bestätigen",
+        "description": "Soll die Korrektur für Brauchwasser auf **{hours} h** gesetzt werden? Sie ersetzt den bisherigen Zuschlag für Brauchwasser. Die Korrektur der Gesamtlaufzeit und beide Reglerzähler bleiben unverändert.",
         "menu_options": {
           "apply_runtime": "Ja",
           "cancel_runtime": "Abbrechen"

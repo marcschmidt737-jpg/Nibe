@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 from modbus_connection import ModbusError, ModbusUnit
 
 from .const import (
+    CONF_DHW_RUNTIME_OFFSET,
     CONF_RUNTIME_OFFSET,
     CONF_WORD_ORDER,
     DEFAULT_UPDATE_SECONDS,
@@ -328,6 +329,11 @@ class NibeCoordinator(DataUpdateCoordinator[NibeSnapshot]):
     def runtime_offset(self) -> int:
         """Return the absolute local adjustment in hours."""
         return int(self.entry.options.get(CONF_RUNTIME_OFFSET, 0))
+
+    @property
+    def dhw_runtime_offset(self) -> int:
+        """Local adjustment for I1493 alone."""
+        return int(self.entry.options.get(CONF_DHW_RUNTIME_OFFSET, 0))
 
     @property
     def alarm_codes(self) -> dict[str, int]:

@@ -1,4 +1,4 @@
-# Architektur der NIBE-Integration v1.0.0-rc.3
+# Architektur der NIBE-Integration v1.0.0-rc.4
 
 ## Verbindung und Geräte
 
@@ -37,11 +37,12 @@ Beim Einrichten und Neuladen erzeugt `nibe_device_info` die [Geräteinformatione
 | --- | --- |
 | `show_diagnostics` | Aktiv. Zeigt zusätzliche Rohwerte und lesbare Einstellungen. |
 | `word_order` | `little`. Betrifft nur die Reihenfolge der zwei Wörter eines 32-Bit-Werts. |
-| `compressor_runtime_offset_hours` | 0 h. Die Eingabe akzeptiert ganze Stunden von 0 bis 1.000.000. Der Betrag wird pro Eintrag gespeichert und nur in Home Assistant verrechnet. |
+| `compressor_runtime_offset_hours` | 0 h. Die Eingabe akzeptiert ganze Stunden von 0 bis 1.000.000. Der Betrag gilt lokal für I1491. |
+| `compressor_dhw_runtime_offset_hours` | 0 h. Unabhängiger lokaler Zuschlag von 0 bis 1.000.000 ganzen Stunden für I1493. |
 
 Frühere Schreiboptionen für VVM und ERS bleiben wirkungslos und entfallen beim Speichern der Einstellungen. Änderungen an Diagnose oder Wortreihenfolge laden die Plattformen neu. Eine reine Korrektur benachrichtigt die Entitäten sofort ohne erneutes Lesen.
 
-Die Integration verwendet den [Optionsdialog von Home Assistant](https://contributors.home-assistant.io/core/integrations/options-flow/). Im Zweig „Korrektur Verdichterbetriebszeit“ startet das Stundenfeld leer. OK legt den Entwurf nur im laufenden Dialog ab. „Ja“ übernimmt den absoluten Wert in die aktuellen Optionen. „Abbrechen“ verwirft den Entwurf und öffnet ein leeres Feld. Eine bestehende Korrektur bleibt bei Installation oder Abbruch erhalten.
+Die Integration verwendet den [Optionsdialog von Home Assistant](https://contributors.home-assistant.io/core/integrations/options-flow/). Unter „Korrektur Verdichterbetriebszeit“ folgt „Korrektur Verdichterbetriebszeit Brauchwasser“. Beide zeigen den aktuellen Zuschlag über einem leeren Eingabefeld. OK legt den Entwurf nur im laufenden Dialog ab. „Ja“ übernimmt den absoluten Wert in die aktuellen Optionen. „Abbrechen“ verwirft den Entwurf und öffnet ein leeres Feld. Eine bestehende Korrektur bleibt bei Installation oder Abbruch erhalten.
 
 ## Zulässige Schreibbefehle
 
@@ -65,7 +66,7 @@ VVM und ERS stellen die nachfolgenden Einstellungen unabhängig von der Diagnose
 
 Jede Einstellung belegt ein Wort. Die Grenzen in `CONTROL_WRITE_RANGES` beziehen sich auf die ganzzahligen Rohwerte. `setting_raw_value` prüft Bereich und Schrittweite vor der Umrechnung. Ein angezeigter Wert von −17,4 °C an H140 ergibt −174, übermittelt als `0xFF52`. H30 nutzt weiterhin das niederwertige Byte mit Vorzeichen. Der Controllerzugriff hält Schreibbefehl und Rücklesen zusammen, auch wenn zwei Bedienelemente gleichzeitig dasselbe Register adressieren. Nach erfolgreicher Prüfung fordert die Integration eine Aktualisierung an. Sie wiederholt keine Befehle. Bei Abweichungen vor einer erneuten Bedienung zuerst am Gerät nachsehen. Einrichtung, Polling, Neustart und Änderung der Optionen senden keine Schreibbefehle.
 
-Die sechs bestätigten BW-Felder berechnen ihre Grenzen aus den letzten gültigen Werten. Die Untergrenze wird auf ganze Grad aufgerundet und die Obergrenze abgerundet. Eingaben mit Nachkommastellen werden auch im direkten Schreibpfad abgewiesen. Das Registerformat s16 ÷ 10 bleibt für vorhandene Zehntelgrade erhalten. Vor dem Schreiben prüft der Coordinator beide Dreiergruppen unter derselben Sperre wie den Schreibbefehl. H61 bleibt außen vor. Ungültige Werte oder unvollständige Antworten verhindern das Schreiben. Die Integration passt keine zweite Stufe an. Die [Registerübersicht](registeruebersicht.md) beschreibt die vorläufigen Grenzen.
+Die sechs bestätigten BW-Felder berechnen ihre Grenzen aus den letzten gültigen Werten. Die Untergrenze wird auf ganze Grad aufgerundet und die Obergrenze abgerundet. Eingaben mit Nachkommastellen werden auch im direkten Schreibpfad abgewiesen. Das Registerformat s16 ÷ 10 bleibt für vorhandene Zehntelgrade erhalten. Vor dem Schreiben prüft der Coordinator beide Dreiergruppen unter derselben Sperre wie den Schreibbefehl. H61 bleibt außen vor. Ungültige Werte oder unvollständige Antworten verhindern das Schreiben. Die Integration passt keine zweite Stufe an. Die [Registerübersicht](registeruebersicht.md) beschreibt die bestätigten Grenzen.
 
 ### Raumthermostat, Boiler und Lüftung
 
@@ -91,10 +92,10 @@ Die Werkskurven sind eine ausdrücklich gekennzeichnete **Näherung**. Für Kurv
 
 ## Abgeleitete Werte und Speicherung
 
-- „Verdichter Laufzeit gesamt“ (I1491) und „Verdichter Laufzeit gesamt Brauchwasser“ (I1493) verwenden `total_increasing`. Der zweite Wert ist eine Teilmenge des ersten. Die Korrektur addiert den gespeicherten Betrag genau einmal zur Anzeige. „Verdichter Laufzeit gesamt korrigiert“ nutzt `total`, da auch eine manuelle Verringerung des Zuschlags möglich ist.
+- „Verdichter Laufzeit gesamt“ (I1491) und „Verdichter Laufzeit gesamt Brauchwasser“ (I1493) verwenden `total_increasing`. Der zweite Wert ist eine Teilmenge des ersten. Die Korrektur addiert den gespeicherten Betrag genau einmal zur Anzeige. „Verdichter Laufzeit gesamt korrigiert“ und „Verdichter Laufzeit gesamt Brauchwasser korrigiert“ verwenden `total`. Beide lassen sich unabhängig verringern. Fehlt ein Quellwert, ist nur die betreffende Korrekturanzeige nicht verfügbar.
 - Die F2050 zeigt vorhandene Energiezähler I3821 und I3823 direkt in kWh. Beide verwenden `total_increasing`. Für den aktuellen COP bleiben I1806 und I2305 maßgeblich. „COP aktuell“ nutzt `measurement`. Im Stillstand bleibt der Messwert leer und `status_text` liefert „inaktiv“. `cop_numeric` liefert die Zahl oder null.
 - „COP Langzeit“ auf der F2050 nutzt I3821 ÷ I3823 aus einer gemeinsamen Abfrage. Der Verbrauch muss positiv sein. Das alte Verfahren über I2166 und die beiden lokalen Energiezähler entfällt. Alte Daten im Energieverlaufsspeicher werden nicht weiter ausgewertet.
-- `nibe_<entry_id>_daily_runtime` speichert den Tagesbeginn sowie die letzten gültigen Stunden und Starts. Erste gültige Messung, lokaler Tageswechsel, Wortwechsel oder Zählerrückgang setzen den Bezugspunkt. Es wird nur bei Änderung gespeichert. Ein fehlender Messwert lässt den gespeicherten Stand unberührt. Die Korrektur gilt ausschließlich für die Gesamtbetriebszeit und deren Mittelwert. Beide Mittelwerte zeigen zum Beispiel `1h 15min` und bieten `average_minutes` für Automationen an.
+- `nibe_<entry_id>_daily_runtime` speichert den Tagesbeginn sowie die letzten gültigen Stunden und Starts. Erste gültige Messung, lokaler Tageswechsel, Wortwechsel oder Zählerrückgang setzen den Bezugspunkt. Es wird nur bei Änderung gespeichert. Ein fehlender Messwert lässt den gespeicherten Stand unberührt. Nur der Zuschlag für I1491 beeinflusst den Gesamtmittelwert. Der Zuschlag für I1493 bleibt auf den korrigierten Brauchwassersensor beschränkt. Der Tagesmittelwert verwendet die ursprünglichen Stände. Beide Mittelwerte zeigen zum Beispiel `1h 15min` und bieten `average_minutes` für Automationen an.
 - Bei der Einrichtung werden ausschließlich veraltete Entitäten dieses Eintrags anhand von Plattform und eindeutiger ID aus der Registry entfernt. Dazu zählen die bisherigen Sensoren H140, H141, H210 und H1044, der entfernte Sensor I2128 sowie die Diagnosekopien H697, H1069 und H1070. Die Zahlenfelder, Taster und Schalter derselben Adressen bleiben erhalten. Die Gerätekennung `f2050_6` bleibt für die umbenannte F2050 bestehen.
 - „BT2/BT3 Spreizung“ zeigt I5 minus I7 mit Vorzeichen und einer Nachkommastelle in °C. Bei einem fehlenden oder ungültigen Messwert bleibt sie unverfügbar.
 - Die ERS berechnet den Temperaturwirkungsgrad aus I42, I19 und I107. Der Filteralarm wertet die gemeinsamen Alarmnummern I1975 und I1976 aus. Details zu fehlenden Werten und den Quellen stehen in der [Registerübersicht](registeruebersicht.md).

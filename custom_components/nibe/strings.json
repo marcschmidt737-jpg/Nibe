@@ -24,7 +24,8 @@
         "title": "NIBE options",
         "menu_options": {
           "settings": "Settings",
-          "runtime": "Compressor runtime correction"
+          "runtime": "Compressor runtime correction",
+          "dhw_runtime": "Compressor runtime correction for hot water"
         }
       },
       "settings": {
@@ -46,6 +47,22 @@
       "confirm_runtime": {
         "title": "Confirm correction",
         "description": "Save a correction of **{hours} h**? This replaces the previous adjustment in Home Assistant. The heat pump counter stays unchanged.",
+        "menu_options": {
+          "apply_runtime": "Yes",
+          "cancel_runtime": "Cancel"
+        }
+      },
+      "dhw_runtime": {
+        "title": "Compressor runtime correction for hot water",
+        "description": "The hot water correction is currently {current} h. Enter all missing hot water hours. Zero clears this correction only.",
+        "data": {
+          "hours": "Total missing hours"
+        },
+        "submit": "OK"
+      },
+      "confirm_dhw_runtime": {
+        "title": "Confirm hot water correction",
+        "description": "Set the hot water correction to **{hours} h**? This replaces the previous hot water adjustment. The total runtime adjustment and both controller counters stay unchanged.",
         "menu_options": {
           "apply_runtime": "Yes",
           "cancel_runtime": "Cancel"

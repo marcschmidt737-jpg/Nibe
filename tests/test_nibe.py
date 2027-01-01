@@ -9,10 +9,13 @@ from unittest.mock import AsyncMock, Mock, call, patch
 from homeassistant.components.climate import HVACMode
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.nibe import _remove_retired_entities, sensor
+from custom_components.nibe import _remove_retired_entities, _setup_options, sensor
 from custom_components.nibe.binary_sensor import NibeFilterAlarm, NibeStateSensor
 from custom_components.nibe.button import NibeFilterResetButton
-from custom_components.nibe.const import CONF_SHOW_DIAGNOSTICS, DeviceKey
+from custom_components.nibe.config_flow import NibeOptionsFlow
+from custom_components.nibe.const import (
+    CONF_DHW_RUNTIME_OFFSET, CONF_RUNTIME_OFFSET, CONF_SHOW_DIAGNOSTICS, DeviceKey,
+)
 from custom_components.nibe.climate import NibeRoomThermostat, NibeVentilation
 from custom_components.nibe.coordinator import READ_PLAN, NibeCoordinator, NibeSnapshot
 from custom_components.nibe.image import HeatingCurve
@@ -458,6 +461,64 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(spec.state_class, "total_increasing")
         self.assertEqual(REGISTERS_BY_KEY["compressor_runtime"].state_class, "total_increasing")
         self.assertEqual(sensor.NibeCorrectedRuntimeSensor._attr_state_class, "total")
+
+    def test_corrected_hours_keep_counters_separate(self):
+        entry = self.coordinator.entry
+        entry.options = {CONF_RUNTIME_OFFSET: 50}
+        data = self.coordinator.data = snapshot()
+        for key, hours in (("compressor_runtime", 300), ("compressor_runtime_dhw", 90)):
+            spec = REGISTERS_BY_KEY[key]
+            data.readings[key] = RegisterReading(spec, (hours, 0), hours, hours)
+        total = sensor.NibeCorrectedRuntimeSensor(self.coordinator)
+        dhw = sensor.NibeCorrectedRuntimeSensor(self.coordinator, dhw=True)
+        self.assertNotEqual(total._attr_unique_id, dhw._attr_unique_id)
+        self.assertEqual((total.native_value, dhw.native_value), (350, 90))
+        entry.options[CONF_DHW_RUNTIME_OFFSET] = 15
+        self.assertEqual((total.native_value, dhw.native_value), (350, 105))
+        self.assertEqual(dhw.extra_state_attributes["source_registers"], [1493])
+        self.assertEqual(data.readings["compressor_runtime_dhw"].raw_value, 90)
+        self.assertEqual(_setup_options(entry), {})
+        del data.readings["compressor_runtime_dhw"]
+        self.assertFalse(dhw.available)
+        self.assertEqual(total.native_value, 350)
+
+    async def test_correct_counter_only_after_confirmation(self):
+        entry = self.coordinator.entry
+
+        class Options(NibeOptionsFlow):
+            @property
+            def config_entry(self):
+                return entry
+
+            def async_show_menu(self, **kwargs):
+                return kwargs
+
+            async_show_form = async_create_entry = async_show_menu
+
+        flow = Options()
+        menu = await flow.async_step_init()
+        self.assertEqual(menu["menu_options"], ["settings", "runtime", "dhw_runtime"])
+        for step, key in (("dhw_runtime", CONF_DHW_RUNTIME_OFFSET), ("runtime", CONF_RUNTIME_OFFSET)):
+            entry.options = original = {
+                CONF_RUNTIME_OFFSET: 30, CONF_DHW_RUNTIME_OFFSET: 10, CONF_SHOW_DIAGNOSTICS: True
+            }
+            start = getattr(flow, f"async_step_{step}")
+            current = str(original[key])
+            for bad in (-1, 0.1, True):
+                self.assertEqual((await start({"hours": bad}))["errors"]["hours"], "invalid_hours")
+            confirm = await start({"hours": 25})
+            self.assertEqual(confirm["step_id"], f"confirm_{step}")
+            self.assertEqual(confirm["description_placeholders"]["hours"], "25")
+            cancel = await flow.async_step_cancel_runtime()
+            self.assertEqual(cancel["step_id"], step)
+            self.assertEqual(cancel["description_placeholders"]["current"], current)
+            self.assertIsNone(flow._pending_hours)
+            for value in (25, 25, 0):
+                await start({"hours": value})
+                result = await flow.async_step_apply_runtime()
+                self.assertEqual(result["data"], {**original, key: value})
+                entry.options = result["data"]
+                self.assertIsNone(flow._pending_hours)
 
     async def test_bypass_and_filter_maintenance(self):
         field = NibeRegisterNumber(self.coordinator, REGISTERS_BY_KEY["ers_bypass_temperature"])

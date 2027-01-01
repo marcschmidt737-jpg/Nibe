@@ -1,8 +1,12 @@
 ![NIBE](https://raw.githubusercontent.com/marcschmidt737-jpg/Nibe/main/custom_components/nibe/brand/logo.png)
 
-# NIBE for Home Assistant · v1.0.0-rc.3
+# NIBE for Home Assistant · v1.0.0-rc.4
 
 > **Public release candidate · Unstable.** Testing is open to everyone under the [public evaluation license](LICENSE). Installation on systems that require stable operation is discouraged. VVM S320 and ERS10-400 controls are enabled on installation and upgrade. Review existing automations before restarting. Check the readings on your controller before relying on them.
+
+Custom HA Integration for Nibe VVM S320, F2050, ERS10-400
+
+[Compatibility list and test coverage](COMPATIBILITY.md) · [Open checks](KNOWN_ISSUES.md) · [Changelog](CHANGELOG.md)
 
 This custom integration connects Home Assistant to a NIBE controller over local Modbus TCP. One connection supplies three device pages. The project targets **Home Assistant Core 2026.12.4** and uses Home Assistant's shared Modbus integration.
 
@@ -24,7 +28,7 @@ Anyone may download and test the unmodified integration privately and noncommerc
 
 1. Enable Modbus TCP on the controller. Record its host, TCP port (usually 502) and unit ID (usually 1).
 2. Use the Marketplace button above or go to **Settings → Marketplace → Add from link**. Connect GitHub if prompted. Paste the custom repository URL `https://github.com/marcschmidt737-jpg/Nibe` under **GitHub link**. Select **Add**. If asked for the type, choose **Integration**.
-3. Open NIBE and select **Install**. To select a published candidate such as `1.0.0-rc.3`, use the version picker. Enable **Include pre-releases** in the project menu for future RC updates. [Marketplace guide](https://www.home-assistant.io/integrations/marketplace/) · [Pre-release updates](https://contributors.home-assistant.io/marketplace/guides/releases/)
+3. Open NIBE and select **Install**. To select a published candidate such as `1.0.0-rc.4`, use the version picker. Enable **Include pre-releases** in the project menu for future RC updates. [Marketplace guide](https://www.home-assistant.io/integrations/marketplace/) · [Pre-release updates](https://contributors.home-assistant.io/marketplace/guides/releases/)
 4. Restart Home Assistant. For a new installation, open **Settings → Devices & services → Add integration → NIBE** and enter the connection details.
 5. When updating, keep the existing configuration entry. Check the version on the NIBE page. User-defined names and existing entity IDs may retain previous wording.
 
@@ -35,6 +39,7 @@ Anyone may download and test the unmodified integration privately and noncommerc
 
 ### Upgrade notes
 
+- **1.0.0-rc.4.** A second [runtime correction](#correct-compressor-hours) is available for hot water. It starts at zero. Existing total corrections and entity IDs are retained. No reconfiguration is required.
 - **1.0.0-rc.3.** Switching to Heat from Auto now uses a fresh BT50 reading as the initial setpoint. Current COP supports long-term statistics. Automations checking the old idle text should now use the `status_text` attribute. The energy log groups production and consumption by name. Existing entity IDs are retained.
 - **1.0.0-rc.2.** The room target number is an input-only field. Review automations that previously read its state. Switching the HA thermostat from Heat to Auto now resets the room target to **20 °C**. If you use the [optional dashboard card](docs/nibe-room-target.js), replace the file in `/config/www/` and reload the dashboard.
 - **Upgrading from before 1.0.0-rc.1.** Replace any reference to the old H210 diagnostic sensor with the new room influence factor number under **Configuration**. The unavailable GP6 sensor has been removed. The device names and identifiers stay unchanged. All three devices list Nibe Energy Systems as their manufacturer. The ERS and VVM model descriptions now include the device type.
@@ -121,14 +126,20 @@ show_state: false
 
 ## Correct compressor hours
 
-1. Open **Settings → Devices & services → NIBE → Configure → Compressor runtime correction**. The previously saved correction appears above an empty field.
+1. Open **Settings → Devices & services → NIBE → Configure**. Choose **Compressor runtime correction** for total hours or **Compressor runtime correction for hot water** directly below it for hot water only. The previously saved correction appears above an empty field.
 2. Enter the **total missing hours** as a whole number and select **OK**. Review the value in the confirmation dialog.
-3. Choose **Yes** to replace the correction, or **Cancel** to discard it. The field is blank on the next entry either way. Enter and confirm zero to clear the saved correction.
+3. Choose **Yes** to replace the correction, or **Cancel** to discard it. The field is blank on the next entry either way. Enter and confirm zero to clear only the selected correction.
 
-The correction is stored locally in Home Assistant. The controller counter and its history stay unchanged. Upgrading retains the old correction. The previous direct number control is removed so every change goes through confirmation.
+Home Assistant saves the two corrections independently. Neither changes the controller or past readings. Saving the same amount twice has the same effect as saving it once. Hot water hours are already part of total hours. Never add the two counters together.
 
-- **Corrected runtime** adds the saved correction to the original hours.
-- **Ø Compressor runtime** divides corrected hours by the total start count. Both averages show hours and minutes (`1h 15min`), rounded to the nearest minute. The `average_minutes` attribute provides a numeric value for automations.
+| Corrected sensor | Calculation |
+| --- | --- |
+| Verdichter Laufzeit gesamt korrigiert | I1491 + total correction |
+| Verdichter Laufzeit gesamt Brauchwasser korrigiert | I1493 + hot water correction |
+
+If a counter is unavailable, its corrected sensor is unavailable too. The hot water correction has no effect on either average.
+
+- **Ø Compressor runtime** divides corrected total hours by the total start count. Both averages show hours and minutes (`1h 15min`), rounded to the nearest minute. The `average_minutes` attribute provides a numeric value for automations.
 - **Ø Compressor runtime today** divides the increase in measured hours by the increase in starts since the first valid reading of the local day. It covers heating and hot water together. It ignores manual corrections and survives restarts. A counter rollback or word order change starts a fresh interval. The `tracking_since` attribute shows its start.
 - Averages are unavailable without a valid start count or with zero starts. The source counts whole hours. Early in the day the displayed average can remain `0h 00min` until the next hour increment.
 
@@ -139,14 +150,14 @@ For example, 1,000 recorded hours plus a 200-hour correction and 2,400 starts gi
 - **Heating circuit** shows signed flow minus return temperature (BT2 − BT3) in °C. I1975 shows no alarm at 0, low pressure at 221 and the number for other codes. The [GP6 status input I2128](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=34) was unavailable on the tested unit and is no longer queried.
 - **Outdoor unit** uses [EB101 type and compressor size I1452/I1453](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=24) for model information. The verified regular sensor for rated thermal capacity shows 6 kW or 10 kW according to the variant. Unknown codes leave the capacity unknown. Use I1806 for current thermal output. Size code 6 is confirmed. Code 10 is supported pending a field check.
 - **Defrost** shows inactive (0), active (1) or passive (2) as a regular sensor. The operator verified all three states. Both active and passive defrost turn the binary sensor on. [NIBE register reference, p. 10](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10)
-- **Compressor runtime** uses I1491 for total hours and I1493 for the hot water subset. The new hot water counter is read separately and has no local correction. Do not add it to the total hours.
+- **Compressor runtime** uses I1491 for total hours and I1493 for the hot water subset. Each has a separate [local correction](#correct-compressor-hours).
 - **VVM readings** round degree minutes to whole numbers, with exact halves rounded away from zero. The unrounded value is in `scaled_value`. The general alarm I1976 shows `nein` for zero and the code for other alarms.
 - **Energy totals** on the F2050 show existing kWh readings from inputs 3821 (production) and 3823 (consumption). Separate thermal meters 1577 and 1575 cover heating and hot water. [NIBE S-series version history](https://www.nibe.eu/webdav/files/myuplink_changelog/nibe-n.pdf#page=12)
 - **Current COP** divides thermal power (1806) by electrical input power (2305). The operator verified this calculation. The state class is `measurement`. A zero result or zero electrical input leaves the value unknown with `status_text` set to `inaktiv`. This excludes idle periods from the average. Missing readings remain unavailable. For automations, `cop_numeric` is null when idle. Hourly output (2283 and 2285) and consumption (2291 and 2293) can stay unchanged between energy log updates.
 - **Long-term COP** now divides total production (3821) by total consumption (3823). The ratio uses the controller's full counter history and requires a common measurement period. Long-term COP requires valid counters and a positive denominator. The old since-setup meters and unavailable input 2166 are retired.
 - **PV energy** (I2180) appears in the F2050 energy log. Based on historical data, the operator identifies this as a PV-related heat meter in kWh on this installation. It is excluded from both COP calculations. [NIBE Modbus reference, page 15](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=15)
-- **Fan level** converts I1968 steps 0–10 to 0–100% using the operator's requested scale. The displayed percentage is an estimate. **Compressor details** are a verified regular sensor showing standby (20), defrost (40) or heating (60). Unrecognized codes remain unknown.
-- **Compressor status** retains the original input 141 conversion (raw ÷ 100). A result of 0 means off and 1 means on. Raw 1 remains supported. For other values or a failed read, the sensor uses actual compressor frequency (1803), with 0 Hz off and positive frequency on. The `status_register` attribute identifies the source. NIBE describes 141 as a heating frequency limit. Verify operation on the controller. [NIBE register list](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=3)
+- **Fan level** converts I1968 steps 0–10 to 0–100% on the tested unit. The displayed percentage represents a stage setting. **Compressor details** are a verified regular sensor showing standby (20), defrost (40) or heating (60). Unrecognized codes remain unknown.
+- **Compressor status** retains the original input 141 conversion (raw ÷ 100). A result of 0 means off and 1 means on. Raw 1 remains supported. For other values or a failed read, the sensor uses actual compressor frequency (1803), with 0 Hz off and positive frequency on. The `status_register` attribute identifies the source. NIBE describes 141 as a heating frequency limit. The operator confirmed the status on the F2050-6. [NIBE register list](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=3)
 - **Filter reminder** checks alarm numbers 1975 and 1976 for code 222. The custom `Wartung` attribute mirrors the filter alarm and is null for an indeterminate state. The operator has verified the existing ERS functions, including stage selection. Other alarms can mask the reminder. [NIBE alarm codes](https://www.nibe.eu/sv-se/support/larmkoder?sv.12.11473d79186620520971f59.route=%2Fall%2Fnoah&sv.target=12.11473d79186620520971f59)
 - **Heat recovery** estimates 100 × (supply air − outdoor air) ÷ (extract air − outdoor air) when the denominator is positive. Bypass and post-heating can affect this value.
 

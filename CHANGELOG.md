@@ -290,6 +290,19 @@ Die F2050 und die VVM S320 erreichen wie die ERS10-400 den RC-Status. Die stabil
 
 - Bei gültigen Alarmdaten ohne Filtermeldung bleibt der Taster verfügbar und zeigt ein Schloss. Ein Tastendruck bei zwei Nullen hat keine Wirkung. Die optionale [Dashboard-Karte](docs/nibe-filter-reset.js) stellt den Taster grau und deaktiviert dar. Die Prüfung vor jedem Reset-Impuls bleibt bestehen.
 
+## v1.0.0-rc.4 — Öffentlicher Test der getrennten Laufzeitkorrekturen
+
+### F2050
+
+- Unter **NIBE → Konfigurieren** folgt direkt auf die bisherige Korrektur der neue Punkt **Korrektur Verdichterbetriebszeit Brauchwasser**.
+- Der Sensor „Verdichter Laufzeit gesamt Brauchwasser korrigiert“ zeigt den bestätigten Stundenzähler I1493 plus den lokal gespeicherten Zuschlag. Die Eingabe beginnt bei der ersten Einrichtung mit einem Zuschlag von 0 h. Der Dialog zeigt vor der Übernahme den neuen Betrag an. Erneutes Speichern ersetzt den bisherigen Betrag. Mit 0 wird nur diese Korrektur entfernt.
+- Die bisherige Gesamtkorrektur, die beiden Laufzeitmittelwerte und alle Originalzähler bleiben unverändert. Kein zusätzlicher Modbus-Zugriff ist nötig.
+
+### Prüfstand und Kompatibilität
+
+- 24 weitere [Prüfpunkte](KNOWN_ISSUES.md) sind bestätigt. Dazu gehören die Thermostatwechsel, der Boiler, die Hydraulik, PV-Schalter, Zähler, der Langzeit-COP und der Filtertaster. Die zugehörigen Prüfhinweise und Registerangaben wurden aktualisiert. Die manuellen Betriebsarten bleiben schreibgeschützt.
+- Die [Kompatibilitätsliste](COMPATIBILITY.md) trennt die getestete Anlage von der simulierten Modellerkennung. Der öffentliche Release Candidate gilt weiterhin als instabil.
+
 ## Geplante nächste Schritte
 
 Die offenen Punkte sind einzeln mit Prüfschritten und Feldern für Messergebnisse in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) beschrieben.
