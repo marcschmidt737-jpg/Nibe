@@ -5,14 +5,15 @@ Issues, feature requests and pull requests from forks are welcome. Describe the
 device model, firmware, integration version and expected behavior. Remove IP
 addresses, serial numbers, credentials and personal information from logs.
 
-Anyone can test the unmodified integration privately and noncommercially under
-the [public evaluation license](LICENSE). No invitation or repository write
-access is required. This is an unstable release candidate. Follow the
-[Marketplace installation guide](README.md#install-or-update) and check the
+The [license](LICENSE) permits ongoing private, noncommercial operation and
+testing of the unmodified integration on systems you control. No invitation or
+repository write access is required. Follow the [German](README.md#installation-und-update)
+or [English](README.md#install-or-update) installation guide and check the
 [test plan](KNOWN_ISSUES.md) before reporting an issue.
 
 ## Version policy
 
 See the [compatibility list](COMPATIBILITY.md) for the tested setup.
-The owner has moved all three modules into the release candidate phase.
-The final planned candidate is `1.0.0-rc.5`. Reserve `1.0.0` for the stable release. See the [release checklist](docs/RELEASE.md).
+Version `1.0.0` is the first stable version. Keep the GitHub tag aligned with
+the manifest. See the [release checklist](docs/RELEASE.md). Keep both language
+sections of the README in sync when describing user-facing changes.

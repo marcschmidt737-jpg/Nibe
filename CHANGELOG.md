@@ -201,7 +201,7 @@ Dieses Changelog fasst die Änderungen in verständlicher Form und in zeitlicher
 ### VVM S320
 
 - „Raumtemperatur Soll“ zeigt den gelesenen Wert H206 auch in Auto. Änderungen über Thermostat und Zahlenfeld sind bei aktivem Raumeinfluss von 16,0 bis 25,0 °C möglich. Die Integration liest H202 vor dem Schreiben erneut. Ein Temperaturbefehl schaltet den Modus nicht um. Die Diagnose zeigt „Raumeinfluss aktiv“ und „Raumeinfluss Faktor“.
-- Die Geräteansicht zeigt im gesperrten Zustand ein Schloss. Die [optionale Dashboard-Karte](README.md#thermostat-water-heater-and-ventilation) zeigt das Feld in Auto ausgegraut an.
+- Die Geräteansicht zeigt im gesperrten Zustand ein Schloss. Die [optionale Dashboard-Karte](README.md#raumthermostat) zeigt das Feld in Auto ausgegraut an.
 - Sechs Eingabefelder für Start und Stopp der Brauchwasserstufen Niedrig, Normal und Hoch zeigen die gelesenen Temperaturen. Bei einer Änderung prüft die Integration die Nachbarwerte und liest den geschriebenen Wert zurück. Der [Prüfplan](KNOWN_ISSUES.md) enthält die noch offenen Grenzfälle.
 - „Mehr Brauchwasser“ steht unter Steuerung. BT1, BT2, BT3, BT5, GP1, beide NAT-Felder und die aktuelle elektrische Leistung der Inneneinheit haben die neuen Anzeigenamen. „BT2/BT3 Spreizung“ zeigt den vorzeichenrichtigen Unterschied zwischen Vor- und Rücklauf.
 - „Alarm“ zeigt bei 0 „nein“, bei 221 „Niederdruckalarm (221)“ und sonst die gemeldete Nummer. Die Diagnose enthält den GP6-Status I2128 zur Prüfung der möglichen Drehzahlanzeige.
@@ -310,6 +310,16 @@ Die F2050 und die VVM S320 erreichen wie die ERS10-400 den RC-Status. Die stabil
 - Bei den beiden VVM-Alarmen und der Filtermeldung wechselt das Symbol von einer Kontur zu einer ausgefüllten Leuchte. Ungültige Daten ergeben keine Entwarnung. Der Raumthermostat zeigt eine Heizspirale.
 - Die [optionale Dashboard-Karte](README.md#icons-and-dashboard-colors) ergänzt Fühlerfarben und färbt die Abtauung und Alarme abhängig vom Zustand. Bestehende Geräteansichten behalten ihre Theme-Farben.
 - Der Betreiber hat die Brauchwasserkorrektur in RC4 bestätigt. Keine Änderungen an Messwerten, Entitätskennungen oder Schreibbefehlen.
+
+## v1.0.0 — Erste stabile Version
+
+Die erste stabile Version übernimmt den getesteten Funktionsstand von RC5 für VVM S320, F2050 und ERS10-400. Die Darstellung der Symbole auf allen drei Geräten ist im Betrieb bestätigt (KI-54). Die [Kompatibilitätsliste](COMPATIBILITY.md) unterscheidet die getestete F2050-6 von der simulierten Modellerkennung der F2050-10.
+
+- Die README führt zuerst durch die [deutsche](README.md#deutsch) und anschließend durch die [englische Anleitung](README.md#english). Sie erklärt die Herkunft der Modbus-Werte und die Aufteilung nach physischen Geräten.
+- Der [Raumthermostat](README.md#raumthermostat) schaltet den Raumeinfluss für Heizkreis 1. Auto folgt der Heizkurve. Bei Heizen berücksichtigt die VVM zusätzlich BT50, Raumsollwert und Einflussfaktor. Die Beschreibung unterscheidet diese Korrektur von der Parallelverschiebung der Heizkurve.
+- Die PV-Schalter für Heizung und Brauchwasser setzen eine am Hauptgerät konfigurierte PV-Quelle voraus.
+- Die [Lizenz](LICENSE) erlaubt nun auch den privaten, nichtkommerziellen Dauerbetrieb der unveränderten Integration. Die übrigen Einschränkungen bleiben bestehen.
+- Beim Umstieg von RC5 genügt ein Update mit Neustart. Der bestehende Eintrag, Entitäts-IDs und beide Laufzeitkorrekturen bleiben erhalten. Die Modbus-Abfragen, Schreibbefehle und Berechnungen sind unverändert.
 
 ## Geplante nächste Schritte
 

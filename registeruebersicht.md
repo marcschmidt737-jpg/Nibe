@@ -1,4 +1,4 @@
-# NIBE-Registerübersicht für v1.0.0-rc.5
+# NIBE-Registerübersicht für v1.0.0
 
 ## Herkunft und Leseschlüssel
 
@@ -38,7 +38,7 @@ Die Gerätezuordnung folgt der bestätigten Kombination EB101/EP14 für die F205
 | H181, H237, H2743 | Heizfreigabe und Betriebsarten | Ausschließlich Attribute zur Prüfung der manuellen Betriebsart. Keine Umschaltung und kein Schreibzugriff. |
 | H56 | Warmwasserkomfort | Sensor, Auswahl und Boiler verwenden 0 = Niedrig, 1 = Mittel, 2 = Hoch, 4 = Smart Control. |
 | H225 | Mehr Brauchwasser Restdauer | Bestätigter Sensor. Verbleibende Minuten oder „Inaktiv“ bei 0 bzw. leerem Wert. Ein Lesefehler ergibt „Nicht verfügbar“. |
-| H697, H1069, H1070 | Mehr Brauchwasser und PV-Einfluss auf Heizung bzw. Brauchwasser | Taster schreibt einmal 1. Schalter schreiben 0 oder 1. Die drei Diagnosekopien entfallen. |
+| H697, H1069, H1070 | Mehr Brauchwasser und PV-Einfluss auf Heizung bzw. Brauchwasser | Taster schreibt einmal 1. Die beiden PV-Schalter schreiben 0 oder 1 und setzen eine am Hauptgerät konfigurierte PV-Quelle voraus. |
 | I2196 | Umschaltventil | Bestätigt. 0 = Heizung, 1 = Brauchwasser. |
 | I1975, I1976 | Alarm und Alarm ohne Modulbezug | Beide unter Sensoren. I1976 zeigt bei 0 „nein“, sonst die Nummer. I1975 bestätigt. 0 = nein, 221 = Niederdruckalarm (221), weitere Nummern als „Alarm (Code)“. Beide Quellen bleiben für die Filterdiagnose aktiv. |
 | I2408 | Aktuelle elektrische Leistung Inneneinheit | Im Export und am Standort bestätigt. Bei anderen Ständen wird I2307 genannt. I2408 wird nicht zu I2305 addiert. |
@@ -54,6 +54,8 @@ Die sechs geprüften Felder lesen Zehntelgrad und akzeptieren neue Werte von 5 b
 NIBE beschreibt GP6 als [zweite Heizungsumwälzpumpe](https://assetstore.nibe.se/hcms/v2.3/entity/document/875886/storage/ODc1ODg2LzAvbWFzdGVy#page=12) und führt ihren Status in den [Betriebsinformationen](https://www.nibe.eu/webdav/files/myuplink_changelog/nibe-n.pdf#page=67). I2128 fehlt im Anlagenexport und liefert hier keinen Messwert. Die Integration liest I2128 nicht mehr. Die Matrix erhält den Eintrag als ausgeschlossene Quelle. Die [Einstellungen H1553 und H1554](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=53) betreffen Automatik und Drehzahlbegrenzung. [H2674](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=72) gehört zum Zubehör SAM. Diese Quellen und die GP1-Werte I1102 und I1636 belegen keinen aktuellen GP6-Betrieb. H2128 ist eine Zoneneinstellung. Es gibt keinen gesicherten Ersatz für den Status.
 
 ### Raumeinfluss und NAT
+
+Die Heizkurve H26 und ihre Parallelverschiebung H30 bilden die Grundlage. Im laufenden Automatikbetrieb ist der Raumeinfluss aus. Bei „Heizen“ vergleicht die VVM den Sollwert H206 mit BT50 (I26). H210 gewichtet diese Abweichung. Der Faktor verändert weder H26 noch H30. Home Assistant zeigt den daraus resultierenden Vorlauf-Sollwert unter I1017 an. [Bedienung und Beispiel](README.md#raumthermostat)
 
 Die [NIBE-Registerübersicht](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=8) bestätigt BT50 an I26. Die [Registerliste, Seiten 42 und 43](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=42) unterscheidet H202 für die Aktivierung, H206 für den Sollwert und H210 für den Faktor. Das gesonderte Zonenregister H2505 bleibt unberührt. Anzeige und Bedienung von H202, H206 und H210 sind im Betrieb bestätigt.
 
@@ -80,7 +82,7 @@ Der Export führt I364 als S135-BT77 mit s16 ÷ 10 °C. Auch die [NIBE-Registerl
 | I1805 | Abtauung | Die Detailwerte 0 = inaktiv, 1 = aktiv und 2 = passiv sind im Livetest verifiziert und unter Sensoren sichtbar. Der Binärsensor ist bei 1 und 2 an. „Abtauung Detail“ zeigt den Modus als Text und den Code in `raw_value`. [NIBE, S. 10](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=10) |
 | I141, I1484 | Verdichter Status und Verdichter Status Detail | I141 verwendet Faktor 100. I1484 ist ein bestätigter regulärer Sensor. 20 = Standby, 40 = Abtauung, 60 = Heizbetrieb. |
 | I1489, I1491 | Verdichter Starts und Verdichter Laufzeit gesamt | Jeweils u32, Faktor 1, am Gerät bestätigt. Die Einheit von I1491 ist hier Stunden. |
-| I1493 | Verdichter Laufzeit gesamt Brauchwasser | EB101-EP14, u32, Faktor 1, h. Separater Abruf. Bestätigte Teilmenge von I1491. Eigener Korrektursensor ab RC4. |
+| I1493 | Verdichter Laufzeit gesamt Brauchwasser | EB101-EP14, u32, Faktor 1, h. Separater Abruf. Bestätigte Teilmenge von I1491. Der separate Korrektursensor ist im Betrieb bestätigt. |
 | I1968 | Ventilatorstufe | Regulärer Sensor. Stufe × 10 %.  |
 
 ### Verdichter Status und Laufzeit
@@ -97,7 +99,7 @@ Die [Registerliste der S-Serie](https://headless.nibe.eu/download/18.64bc354518b
 
 Die Anzeige von 10 % je Stufe ist im Betrieb bestätigt. Der Rohwert 2 ergibt 20 %, 7 ergibt 70 %. Nur 0 bis 10 sind zulässig. Eine Messung der tatsächlichen Drehzahl liegt damit weiterhin nicht vor. I556, I557 und I1974 entfielen nach dauerhaftem Nullwert. I301, I302, I551, I1481, I1802 und I1902 bleiben wie zuvor aus dem Leseplan entfernt.
 
-## Anzeige in RC5
+## Symbole und Anzeige
 
 Die Register und ihre Skalierung bleiben unverändert. I1975 und I1976 steuern jeweils ein Alarmsymbol. Nur Code 222 an mindestens einem der beiden Plätze aktiviert zusätzlich die Filtermeldung. I1805 bestimmt beide Abtauungsanzeigen. Die [Farben der optionalen Karte](README.md#icons-and-dashboard-colors) kennzeichnen Fühler und Zustände.
 
@@ -125,7 +127,7 @@ Historische Stundenwerte dürfen bei jedem neuen Zeitfenster sinken. Sie sind we
 | Langzeit-COP | I3821 ÷ I3823 | Direkter Quotient der Gesamtzähler auf der F2050. Nur bei gültigem Wertepaar und positivem Verbrauch. I2166 und die bisherigen lokalen Energiezähler entfallen. |
 | PV-Wärmemenge | I2180, s32 ÷ 10 kWh | „Energy log - Produktion durch PV erzeugt“ auf der F2050 bleibt außerhalb beider COP-Berechnungen. |
 
-Die zehn Produktions- und Verbrauchsanzeigen tragen das Präfix „Energy log - “ und ein Blitzsymbol. I2283 und I2285 ergeben zusammen „Energy log - Produktion gesamt letzte Stunde“. Auch der PV-Zähler nutzt das Blitzsymbol.
+Die zehn Einträge beginnen mit „Energy log - “. Produktion einschließlich PV trägt Wärmewellen, Verbrauch einen umrandeten Blitz. I2283 und I2285 ergeben zusammen „Energy log - Produktion gesamt letzte Stunde“.
 
 Die Zuordnung der Gesamtzähler folgt der [NIBE-Versionshistorie](https://www.nibe.eu/webdav/files/myuplink_changelog/nibe-n.pdf#page=12). Für die Interpretation des Langzeit-COP müssen beide Zähler denselben Zeitraum und passende Systemgrenzen abdecken. Die Zuordnung zur Gerätekarte legt die erfassten Komponenten nicht fest.
 
@@ -139,7 +141,7 @@ Der Betreiber hat I2180 anhand historischer Daten für diese Anlage als PV-bezog
 
 Die bestätigten Temperaturen I19 (BT20 Ablufttemperatur), I20 (BT21 Fortlufttemperatur), I42 (BT22 Zulufttemperatur) und I107 (BT23 Außenlufttemperatur) verwenden s16 ÷ 10 °C. I2251 und I2252 zeigen die Leistung der Abluft- und Zuluftventilatoren in Prozent. „Wärmerückgewinnung“ berechnet sich als `100 × (I42 − I107) ÷ (I19 − I107)`. Der Nenner muss positiv sein. Nachheizung und Bypass können den Wert beeinflussen.
 
-Alle ERS-Werte, Sensoren und Eingabefelder sind im Betrieb bestätigt. Das Modul erreicht RC-Status und geht in die Nutzungsphase. H104 versorgt die Anzeige „Ventilationsmodus“, die Auswahl „Ventilationsstufe“ und die Klimaentität „Lüftungsanlage“. Diese verwendet den Modus `fan_only` und zeigt BT22 nach dem Wärmetauscher als Isttemperatur. 0 entspricht Normal, 1 bis 4 der jeweiligen Stufe. Die Rückkehrzeit kann der Regler vorgeben. H1021–1025, H1038–1042 und H119 sind dauerhaft freigeschaltete Eingabefelder. Doppelte Diagnosesensoren entfallen. H1043 wird weder gelesen noch geschrieben. „Bypasstemperatur“ ist der bestätigte Einstellwert H1044 unter Konfiguration. Er ist in ganzen Grad von 2 bis 10 °C einstellbar. [NIBE-Registerliste für H104](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=41) und [ERS S10-400, Menü 1.2.1](https://www.nibe.eu/assets/documents/27735/531298-2.pdf#page=17)
+Alle ERS-Werte, Sensoren und Eingabefelder sind im Betrieb bestätigt. H104 versorgt die Anzeige „Ventilationsmodus“, die Auswahl „Ventilationsstufe“ und die Klimaentität „Lüftungsanlage“. Diese verwendet den Modus `fan_only` und zeigt BT22 nach dem Wärmetauscher als Isttemperatur. 0 entspricht Normal, 1 bis 4 der jeweiligen Stufe. Die Rückkehrzeit kann der Regler vorgeben. H1021–1025, H1038–1042 und H119 sind dauerhaft freigeschaltete Eingabefelder. Doppelte Diagnosesensoren entfallen. H1043 wird weder gelesen noch geschrieben. „Bypasstemperatur“ ist der bestätigte Einstellwert H1044 unter Konfiguration. Er ist in ganzen Grad von 2 bis 10 °C einstellbar. [NIBE-Registerliste für H104](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=41) und [ERS S10-400, Menü 1.2.1](https://www.nibe.eu/assets/documents/27735/531298-2.pdf#page=17)
 
 Der Anlagenexport enthält keinen belegten elektrischen Leistungswert für die ERS. Die beiden Prozentwerte erlauben keine Umrechnung in kW. Für einen unabhängigen Vergleich liefert der externe Zigbee-Zähler rund 0,037 kW (37 W).
 

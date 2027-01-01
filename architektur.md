@@ -1,6 +1,8 @@
-# Architektur der NIBE-Integration v1.0.0-rc.5
+# Architektur der NIBE-Integration v1.0.0
 
 ## Verbindung und Geräte
+
+Die erste stabile Version nutzt die ausgelesenen Modbus-Register der [Referenzanlage](COMPATIBILITY.md). Die Integration gruppiert Messwerte nach drei physischen Geräten. Die VVM S320 bleibt für die Anlagenregelung verantwortlich. Die Integration schreibt nur die nachfolgend aufgeführten Einstellungen und Befehle. Sie implementiert keinen eigenen Regelkreis.
 
 Ein Konfigurationseintrag beschreibt einen NIBE-Regler mit Host, TCP-Port und Unit-ID. Die Kombination aller drei Werte bildet die eindeutige ID. Der Einrichtungsdialog prüft I1 über eine temporäre Modbus-Unit. Die Integration nutzt anschließend die native Verbindung über `async_get_unit`. Home Assistant verwaltet die gemeinsame Verbindung. Das Zielsystem ist Core 2026.12.4. [Home Assistant zur Modbus-Anbindung](https://contributors.home-assistant.io/core/internals/modbus/)
 
@@ -57,7 +59,7 @@ VVM und ERS stellen die nachfolgenden Einstellungen unabhängig von der Diagnose
 | VVM S320 | 202 Raumeinfluss und 206 Raumsollwert | 0 oder 1 und bei aktivem Raumeinfluss 16,0 bis 25,0 °C in Schritten von 0,1 °C. Heizen → Auto setzt zuerst 20 °C |
 | VVM S320 | 210 Raumeinfluss Faktor | 0,0 bis 6,0 in Schritten von 0,1. Einheitenlos, u8 mit Faktor 10 |
 | VVM S320 | 697 Mehr Brauchwasser | Einmalig 1 pro Tastendruck. H225 ist die nur lesbare Restdauer. |
-| VVM S320 | 1069 und 1070 PV-Einfluss | 0 oder 1 |
+| VVM S320 | 1069 und 1070 PV-Einfluss | 0 oder 1. Voraussetzung ist eine am Hauptgerät konfigurierte PV-Quelle. Die Integration prüft deren Einrichtung nicht selbst. |
 | ERS10-400 | 104 Ventilationsstufe | 0 Normal, 1 bis 4 für Stufe 1 bis 4 |
 | ERS10-400 | 1044 Bypasstemperatur | 2 bis 10 °C in ganzen Grad |
 | ERS10-400 | 119 Filterintervall | 1–24 Monate |
@@ -70,15 +72,17 @@ Die sechs bestätigten BW-Felder berechnen ihre Grenzen aus den letzten gültige
 
 ### Raumthermostat, Boiler und Lüftung
 
+Der Thermostatmodus in Home Assistant beschreibt ausschließlich den Raumeinfluss für Heizkreis 1. In Auto verwendet die VVM ihre witterungsgeführte Heizkurve einschließlich H30. In Heizen gewichtet der Regler die Abweichung zwischen H206 und BT50 mit H210 und korrigiert die Heizanforderung. Der Regler berechnet den Vorlauf-Sollwert. Home Assistant liest ihn an I1017 und schreibt ihn nicht. [Bedienung](README.md#raumthermostat)
+
 - Die [Klimaentität](https://contributors.home-assistant.io/core/entities/climate/) liest BT50 an I26. H202 = 0 steht für Auto, H202 = 1 für Heizen mit Raumeinfluss. „Raumtemperatur Soll“ ist ein reines Eingabefeld mit `mdi:home-thermometer-outline`. Es liefert keinen Wert und ist nur mit aktivem Raumeinfluss und gültigem BT50 verfügbar. Die [optionale Karte](docs/nibe-room-target.js) akzeptiert den leeren HA-Zustand und leert die Eingabe nach dem Absenden. Die Klimaentität kann im Heizbetrieb den zuletzt bestätigten Befehl der laufenden Sitzung anzeigen. Änderungen am Regler werden nicht nachgeführt.
 - Bei Auto → Heizen prüft der Coordinator zunächst den aktuellen Modus H202 unter der Schreibsperre. Er liest BT50 an I26 frisch und prüft den Bereich 16 bis 25 °C. Erst nach gültiger Messung schreibt und bestätigt er H202 = 1 und danach H206 = BT50 in Zehntelgrad. Bei einer fehlenden zweiten Bestätigung wird der Teilzustand gemeldet. Die leere Zahleneingabe bleibt getrennt vom Sollwert des Thermostats.
 - Bei Heizen → Auto liest der Coordinator H202 unter derselben Schreibsperre wie die Temperaturbefehle. Bei 1 schreibt er H206 = 200 und prüft das Ergebnis. Erst dann schreibt er H202 = 0 und prüft erneut. Ein abweichender erster Rücklesewert stoppt den Wechsel. Schlägt die zweite Bestätigung fehl, können bereits 20 °C gelten. Die Integration meldet den Teilzustand und fordert eine Aktualisierung an. Bei bereits aktivem Auto, bei der Einrichtung und im normalen Abfragezyklus erfolgt keine Rückstellung. Die anlagenweite Betriebsart bleibt unberührt.
-- H202 ist zusätzlich als bestätigter regulärer Sensor mit „nein“ und „ja“ sichtbar. H202 wird nur über die Moduswahl gesteuert. Die Zahleneingabe für H210 zeigt den Reglerwert an. Sie schreibt nur H210 und prüft das Ergebnis durch Rücklesen. Das Thermostat behält das Attribut `room_factor_h210`. H181, H237 und H2743 bleiben lesende Thermostatattribute. Sie sind von Schreibzugriffen ausgeschlossen. Die Thermostatmodi beziehen sich auf den Raumeinfluss. Sie treffen keine Aussage über den Verdichterlauf. Aus bleibt bis zur Prüfung des manuellen Anlagenbetriebs zurückgestellt.
+- H202 ist zusätzlich als bestätigter regulärer Sensor mit „nein“ und „ja“ sichtbar. H202 wird nur über die Moduswahl gesteuert. Die Zahleneingabe für H210 zeigt den Reglerwert an. Sie schreibt nur H210 und prüft das Ergebnis durch Rücklesen. Das Thermostat behält das Attribut `room_factor_h210`. H181, H237 und H2743 bleiben lesende Thermostatattribute. Sie sind von Schreibzugriffen ausgeschlossen. Die Thermostatmodi beziehen sich auf den Raumeinfluss. Sie treffen keine Aussage über den Verdichterlauf. Eine Abschaltung über den HA-Thermostat ist nicht vorgesehen.
 - Der [Brauchwasserspeicher](https://contributors.home-assistant.io/core/entities/water-heater/) verwendet BT7 als Istwert. Nur die Betriebsarten von H56 sind wählbar. Die ERS stellt den Modus `fan_only` mit H104 als Lüftungsprofil und BT22 als Isttemperatur bereit. Beide Geräte verwenden mit den bestehenden Auswahllisten dieselbe Zuordnung von Registercodes und denselben Messstand. Neue Abfragen für die beiden Auswahllisten entfallen.
 
 ### Filterreset als Sonderfall
 
-Die ERS10-400 ist im RC-Stand für die Nutzungsphase freigegeben. Ihre Schreibgrenzen und die Sperren für den Filterreset bleiben bestehen.
+Die ERS10-400 ist im Betrieb bestätigt. Ihre Schreibgrenzen und die Sperren für den Filterreset bleiben bestehen.
 
 Der Taster bleibt bei zwei gültigen Alarmnummern verfügbar. Das Attribut `reset_allowed` ist nur bei isolierter Filtermeldung wahr. Der Taster zeigt unabhängig von der Freigabe `mdi:alarm-light-off-outline`. Ein Tastendruck bei zwei Nullen bleibt ohne Modbus-Befehl. Die [optionale Dashboard-Karte](docs/nibe-filter-reset.js) deaktiviert die Schaltfläche bei fehlender Freigabe und während einer laufenden Anfrage.
 

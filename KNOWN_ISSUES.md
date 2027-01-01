@@ -1,12 +1,17 @@
-# Prüfplan und bekannte Einschränkungen für v1.0.0-rc.5
+# Prüfplan und bekannte Einschränkungen für v1.0.0
 
-Die Freigabe zum öffentlichen Testen gilt unter den [Lizenzbedingungen](LICENSE). Dieser Kandidat ist instabil. Die Bestätigungen beziehen sich auf die [getestete Gerätekombination](COMPATIBILITY.md). Der Betreiber bestätigt den störungsfreien Betrieb aller drei Module einschließlich der Brauchwasserkorrektur in RC4. RC5 ist der letzte geplante Testkandidat.
+Die erste stabile Version übernimmt den Funktionsstand von RC5. Der Betreiber hat alle drei Module sowie die Darstellung der Symbole bestätigt. Die Rückmeldungen gelten für die [Referenzanlage](COMPATIBILITY.md). Die [Lizenz](LICENSE) erlaubt auch den unveränderten privaten, nichtkommerziellen Dauerbetrieb.
 
-## Drei offene Prüfungen
+## Zwei offene Prüfungen
 
-- [ ] **KI-54 · Symbole und Farben** – Nach dem Neustart Standardicons auf allen drei Geräteseiten prüfen. Bei eigenen Symbolen die lokale Überschreibung beachten. Auf der [optionalen Karte](README.md#icons-and-dashboard-colors) Fühlerfarben und Abtauung vergleichen. Beim nächsten regulären Alarm den Symbolwechsel prüfen. Fehlende Daten dürfen keine grüne Entwarnung anzeigen.
-- [ ] **KI-48 · Öffentlicher Installationstest** – Repository über „Über Link hinzufügen“ im Marketplace öffnen, nach der Veröffentlichung die Vorabversion wählen und die installierte Version nach dem Neustart prüfen. Rückmeldungen mit Geräte- und Firmwareversion bitte ohne persönliche Daten oder Zugangsdaten einreichen.
+- [ ] **KI-48 · Öffentlicher Installationstest** – Nach der Veröffentlichung über „Über Link hinzufügen“ im Marketplace ohne Vorabversionen installieren. Nach dem Neustart Version 1.0.0 und alle drei Geräte prüfen. Beim Update von RC5 den vorhandenen Eintrag behalten und den Erhalt der Entitäts-IDs und beider Korrekturen prüfen.
 - [ ] **KI-51 · COP und Statistik** – Während des Betriebs numerischen COP und Langzeitstatistik prüfen. Im Stillstand sollte `status_text` auf „inaktiv“ wechseln und keine Nullmessung entstehen.
+
+## Voraussetzungen und Grenzen
+
+- Für „PV für Heizung aktiv“ und „PV für Brauchwasser aktiv“ muss am Hauptgerät eine PV-Quelle eingerichtet sein. Sichtbare Schalter allein bestätigen die Konfiguration nicht.
+- „Heizen“ am [Raumthermostat](README.md#raumthermostat) aktiviert den Raumeinfluss. Der Regler bleibt selbstständig. Ein gültiger BT50-Wert ist für den Wechsel erforderlich.
+- Eigene Symbolüberschreibungen und das Home-Assistant-Theme können die Darstellung verändern.
 
 ## Zurückgestellt
 
@@ -25,7 +30,7 @@ Die Freigabe zum öffentlichen Testen gilt unter den [Lizenzbedingungen](LICENSE
 - [x] **KI-10 · Zusatzheizung** – Die Aktivitätsanzeige I1029 und die Betriebsstunden I1025 sind bestätigt.
 - [x] **KI-11 · ERS-Darstellung** – Sollwerte, Filterintervall, Bypasstemperatur und die übrigen bisherigen Anzeigen sind freigegeben.
 - [x] **KI-12 · Mehr Brauchwasser** – Die bestätigte Restdauer H225 ist als regulärer Sensor verfügbar. Taster H697 und Status I1078 bleiben getrennt.
-- [x] **KI-13 · PV-Schalter** – Heizung H1069 und Brauchwasser H1070 lassen sich unabhängig schalten.
+- [x] **KI-13 · PV-Schalter** – Heizung H1069 und Brauchwasser H1070 lassen sich bei konfigurierter PV-Quelle unabhängig schalten.
 - [x] **KI-14 · Filterreset** – Die ERS ist für die Nutzungsphase freigegeben. Der allgemeine Reset H22 bleibt auf die alleinige Filtermeldung 222 begrenzt. Vor einer Quittierung weiterhin am Gerät auf weitere Meldungen prüfen.
 - [x] **KI-15 · Ventilator I1968** – Eine Stufe entspricht in der Anzeige 10 %. Die Prozentangabe ist keine gemessene Drehzahl.
 - [x] **KI-17 · Bestehende Korrektur** – Die Addition wurde in der Praxis bestätigt. Der gespeicherte Betrag bleibt erhalten. Bei künftigen Rücksprüngen nur dauerhaft verlorene Stunden einbeziehen und den Stand der Starts gegenprüfen.
@@ -66,6 +71,8 @@ Die Freigabe zum öffentlichen Testen gilt unter den [Lizenzbedingungen](LICENSE
 - [x] **Frühere Entfernungen** – I301, I302, I551, I1481, I1802 und I1902 sind weiter außer Betrieb.
 
 - [x] **KI-53 · Korrektur Brauchwasser** – Der getrennte Zuschlag für I1493 ist im Betrieb bestätigt.
+
+- [x] **KI-54 · Symbole und Farben** – Die Symbole aller drei Geräte werden laut Rückmeldung zum Livetest von RC5 wie gewünscht dargestellt.
 
 ## Messprotokoll zum Kopieren
 

@@ -1,33 +1,43 @@
-# GitHub-Pre-Release für NIBE 1.0.0-rc.5
+# Erste stabile Version v1.0.0
 
-## Vorbereitung
+## Vorbereitung auf GitHub
 
-1. In [manifest.json](../custom_components/nibe/manifest.json) die Version `1.0.0-rc.5` kontrollieren. Die [Kompatibilität](../COMPATIBILITY.md), die Hinweise im [Changelog](../CHANGELOG.md) und die [offenen Prüfungen](../KNOWN_ISSUES.md) mit dem geplanten Stand abgleichen.
-2. Auf GitHub den geprüften Commit auf `main` auswählen. Wenn seitdem Änderungen hinzugekommen sind, den Tag direkt am geprüften Commit erstellen.
-3. [Neues Release öffnen](https://github.com/marcschmidt737-jpg/Nibe/releases/new). Unter **Choose a tag** den neuen Tag `1.0.0-rc.5` ohne vorangestelltes v anlegen. Das Ziel muss der geprüfte Stand sein.
-4. Titel und Text unten übernehmen. Unter **Release label** die Option **Pre-release** wählen. Den Kandidaten nicht als **Latest** markieren. Ein separates ZIP ist bei der aktuellen Ordnerstruktur und [hacs.json](../hacs.json) entbehrlich.
-5. Zunächst **Save draft** wählen. Nach der Prüfung **Publish release** auswählen. Ein Entwurf oder ein Tag allein veröffentlicht keine Marketplace-Version.
-6. Im [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=marcschmidt737-jpg&repository=Nibe&category=integration) die Versionsauswahl prüfen. Für automatische RC-Updates **Include pre-releases** aktivieren. Nach Installation und Neustart die Versionsnummer in Home Assistant bestätigen.
+1. Prüfe [Manifest](../custom_components/nibe/manifest.json), [Changelog](../CHANGELOG.md), [Lizenz](../LICENSE), [Kompatibilität](../COMPATIBILITY.md) und die [offenen Prüfungen](../KNOWN_ISSUES.md). Die Versionsnummer im Manifest und der Git-Tag lauten `1.0.0`. Das vorangestellte v dient nur der Anzeige.
+2. Prüfe den vollständigen Dateistand und verwende den geprüften Commit als Ziel. RC4 und RC5 bleiben als frühere Vorabversionen erhalten.
+3. Öffne [Releases](https://github.com/marcschmidt737-jpg/Nibe/releases) und bearbeite den Entwurf für 1.0.0. Falls noch keiner existiert, wähle **Draft a new release**. Übernimm den Titel und den zweisprachigen Text unten. Wähle den Tag `1.0.0` für die Erstellung beim Veröffentlichen.
+4. Wähle eine reguläre Veröffentlichung ohne **Pre-release**. Verwende **Latest**, falls GitHub diese Option anbietet. Ein zusätzliches ZIP ist bei der aktuellen Ordnerstruktur und [hacs.json](../hacs.json) nicht erforderlich.
+5. Speichere mit **Save draft**. Öffne den Entwurf erneut und prüfe Tag, Ziel, Kennzeichnung und Text. Der Entwurf ist noch keine öffentliche Version.
 
-RC5 ist der letzte geplante Kandidat. Die stabile Version `1.0.0` bleibt einer eigenen Freigabe vorbehalten.
+## Nach Freigabe
+
+Erst **Publish release** veröffentlicht die stabile Version. Prüfe anschließend die öffentliche Release-Seite und die Versionsauswahl im [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=marcschmidt737-jpg&repository=Nibe&category=integration) bei deaktivierten Vorabversionen. Dokumentiere Erstinstallation und Update von RC5 unter KI-48.
 
 ## Titel
 
-NIBE for Home Assistant 1.0.0-rc.5 — Final release candidate
+NIBE for Home Assistant v1.0.0 — First stable release
 
 ## Veröffentlichungstext
 
 ```markdown
-This is the final planned release candidate for private, noncommercial testing. It is not a stable release. Review automations before restarting. VVM S320 and ERS10-400 controls remain enabled.
+## Deutsch
 
-### What changed
-- Consistent default icons across the VVM S320, F2050 and ERS10-400. Thermal production and electrical consumption now have distinct symbols.
-- Alarm icons change with the reported state. Missing data stays distinct from a confirmed all-clear.
-- The optional NIBE dashboard card adds probe colors and live alarm and defrost colors. Native Home Assistant pages keep their theme colors.
-- The hot water runtime correction passed field testing. No changes to register access, entity IDs or device commands.
+Erste stabile Version für NIBE VVM S320, F2050 und ERS10-400. Die Integration liest lokale Modbus-Register aus und ordnet die Messwerte den drei Geräten zu. Die getestete Kombination umfasst die F2050-6.
 
-### Upgrade
-Keep your existing integration entry. If you use the optional filter reset card, refresh its JavaScript file. The new color card is optional and installed separately. Please check the new icons after restarting.
+- Die VVM regelt die Wärmepumpe selbstständig. Auto folgt der Heizkurve. Heizen ergänzt den Raumeinfluss mit BT50, Wunschtemperatur und einstellbarem Faktor. Beim Wechsel zurück auf Auto setzt die Integration zuerst den Sollwert auf 20 °C.
+- Die beiden PV-Schalter benötigen eine am Hauptgerät konfigurierte PV-Quelle.
+- Die Symbole wurden in RC5 bestätigt. Beim Update bleiben Entitäts-IDs, Einstellungen und Laufzeitkorrekturen erhalten. Behalte den vorhandenen Integrationseintrag.
+- Die Lizenz erlaubt den privaten, nichtkommerziellen Dauerbetrieb der unveränderten Integration.
 
-[Installation](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0-rc.5/README.md#install-or-update) · [Icon guide](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0-rc.5/README.md#icons-and-dashboard-colors) · [Compatibility](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0-rc.5/COMPATIBILITY.md) · [Known issues](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0-rc.5/KNOWN_ISSUES.md)
+[Installation und Update](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/README.md#installation-und-update) · [Raumthermostat](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/README.md#raumthermostat) · [Prüfplan](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/KNOWN_ISSUES.md)
+
+## English
+
+First stable version for NIBE VVM S320, F2050 and ERS10-400. The integration reads local Modbus registers and groups detailed measurements by physical device. The field-tested setup includes the F2050-6.
+
+- NIBE retains control. Auto follows the heating curve. Heat adds BT50 room feedback, a room target and an adjustable influence factor. Switching back to Auto first resets the target to 20 °C.
+- Both PV switches require a PV source configured on the main controller.
+- The icons passed field testing in RC5. Keep the existing entry when upgrading to preserve entity IDs, settings and runtime corrections.
+- The license permits ongoing private, noncommercial use of the unmodified integration.
+
+[Install or update](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/README.md#install-or-update) · [Compatibility](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/COMPATIBILITY.md) · [License](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.0/LICENSE)
 ```

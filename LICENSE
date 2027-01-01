@@ -1,17 +1,18 @@
-NIBE Custom Integration — Public Evaluation License
+NIBE Custom Integration — Private Noncommercial Use License
 
 Copyright (c) 2026 marcschmidt737-jpg and respective copyright holders.
 All rights reserved except as expressly granted below.
 
 Anyone may read and inspect the source. Anyone may download, install and
 run the unmodified integration on systems under their control for private,
-noncommercial testing and evaluation. No invitation or prior approval is
-required. You may keep backup copies for this purpose. Feedback is welcome.
+noncommercial use, including ongoing operation, testing and evaluation.
+No invitation or prior approval is required. You may keep backup copies
+for these purposes. Feedback is welcome.
 
 Anyone may use GitHub's fork and pull request tools to prepare and submit
 proposed changes to this project. You may make the copies and edits needed
-for that purpose. The permission to test on equipment applies to the
-unmodified integration distributed by the project owner.
+for that purpose. Permission to run the integration on equipment applies only
+to the unmodified integration distributed by the project owner.
 
 No other use, modification, redistribution, sublicensing or commercial
 exploitation is authorized without separate written permission. Keep this
@@ -22,6 +23,6 @@ This license covers only material the project owner has the right to license.
 Third-party software, manufacturer data, trademarks and logos remain subject
 to their respective rights and licenses. No endorsement by NIBE is implied.
 
-This is experimental software that can change equipment settings.
+This software can change equipment settings.
 It is provided as is, without warranty to the extent permitted by law.
 Nothing here excludes liability that cannot legally be excluded.
