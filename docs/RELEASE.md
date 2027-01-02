@@ -1,24 +1,20 @@
-# NIBE für Home Assistant v1.0.1
+# NIBE für Home Assistant v1.0.2
 
 ## Freigabe prüfen
 
-1. Vergleiche die Version `1.0.1` im [Manifest](../custom_components/nibe/manifest.json) mit dem [Changelog](../CHANGELOG.md). Prüfe die [Kompatibilität](../COMPATIBILITY.md) und den [Prüfstand](../KNOWN_ISSUES.md).
+1. Vergleiche die Version `1.0.2` im [Manifest](../custom_components/nibe/manifest.json) mit dem [Changelog](../CHANGELOG.md). Prüfe die [Kompatibilität](../COMPATIBILITY.md) und den [Prüfstand](../KNOWN_ISSUES.md).
 2. Führe in einer Home-Assistant-Testumgebung `python -m unittest discover -s tests` und mit Node.js `node --test tests/nibe-icons.test.cjs` aus.
-3. Aktualisiere die Testinstallation und behalte den vorhandenen Eintrag. Prüfe die drei Leistungssensoren und die beiden Zähler anhand der [Anleitung](../README.md#energie-dashboard). Kontrolliere insbesondere die Auswahl für Leistung und Energie sowie den Erhalt der bisherigen Statistik.
-4. Wähle auf [GitHub](https://github.com/marcschmidt737-jpg/Nibe/releases) **Draft a new release** und den geprüften Commit für den Tag `1.0.1`. Verwende den Text unten. Speichere den Entwurf mit **Save draft**. Veröffentliche die stabile Version erst nach Freigabe und prüfe anschließend die Versionsauswahl im Marketplace.
+3. Prüfe nach dem Update den neuen ERS-Binärsensor, den getrennten Filteralarm und das Dashboard ab 0.4.1. Berücksichtige KI-55. Prüfe die MIT-Lizenz im Paket.
+4. Wähle auf [GitHub](https://github.com/marcschmidt737-jpg/Nibe/releases) **Draft a new release** und den geprüften Commit für den Tag `1.0.2`. Verwende den Text unten. Speichere den Entwurf mit **Save draft**. Veröffentliche die stabile Version erst nach Freigabe und prüfe anschließend die Versionsauswahl im Marketplace.
 
 ## Titel
 
-NIBE for Home Assistant v1.0.1 — Energy dashboard
+NIBE for Home Assistant v1.0.2 — ERS 1 alarms and MIT license
 
 ## Deutsch
 
-Die [Anleitung für das Energie-Dashboard](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.1/README.md#energie-dashboard) zeigt, wie du den Stromverbrauch der Wärmepumpe erfasst, die Inneneinheit als Teilverbraucher einrichtest und die erzeugte Wärme separat anzeigst.
-
-Die Klassen der drei Leistungssensoren sind jetzt explizit festgelegt und zusammen mit den beiden Energiezählern durch einen Test abgesichert. Behalte beim Update den vorhandenen Eintrag. Entitäts-IDs, Einheiten und Regelung bleiben unverändert. KI-48 (Installation) und KI-51 (COP und Statistik) sind bestätigt und abgeschlossen.
+Der neue Sensor „Störung Wohnraumlüftung“ erkennt sechs ERS-1-Alarmcodes der VVM S320. Filterwartung bleibt separat. Das Dashboard ab 0.4.1 übernimmt die Zuordnung. Die Tests erfolgten mit simulierten Werten. Die Bestätigung im Feld steht aus. Der Projektcode steht nun unter der MIT-Lizenz.
 
 ## English
 
-The [Energy dashboard guide](https://github.com/marcschmidt737-jpg/Nibe/blob/1.0.1/README.md#energy-dashboard) explains how to monitor heat pump electricity use, track the indoor unit as a downstream device and display heat output separately.
-
-The three power sensors now declare their classes explicitly. A regression test covers these sensors and both energy meters. Keep the existing entry when upgrading. Entity IDs, units and controls remain unchanged. KI-48 (installation) and KI-51 (COP and statistics) have been verified and closed.
+The new “Störung Wohnraumlüftung” sensor recognizes six ERS 1 alarm codes reported by the VVM S320. Filter maintenance remains separate. Dashboard 0.4.1 and later recognize the sensor automatically. Simulated tests passed. Field confirmation is pending. The project code is now MIT licensed.

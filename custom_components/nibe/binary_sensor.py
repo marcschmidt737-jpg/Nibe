@@ -1,4 +1,4 @@
-"""NIBE operating states and the filter reminder."""
+"""NIBE operating states, ventilation faults and the filter reminder."""
 
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ async def async_setup_entry(
             "Abtauung", "f2050_defrost_binary",
         ),
         NibeFilterAlarm(coordinator),
+        NibeErsFault(coordinator),
     ])
 
 
@@ -114,6 +115,52 @@ class NibeStateSensor(NibeEntity, BinarySensorEntity):
         if reading.value == 0:
             return False
         return True if reading.value in self._active_codes else None
+
+
+# VVM S320 with ERS 1 (AZ30). See registeruebersicht.md for sources and limits.
+ERS_FAULTS = {
+    113: "BT20 Abluftfühler",
+    114: "BT21 Fortluftfühler",
+    115: "BT22 Zuluftfühler",
+    130: "BT23 Außenluftfühler",
+    270: "Kommunikation mit ERS 1 gestört",
+    388: "ERS 1 durch Niveauschalter blockiert",
+}
+
+
+class NibeErsFault(NibeLocalEntity, BinarySensorEntity):
+    """Report only documented ERS 1 faults visible in the shared alarm slots."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, coordinator: NibeCoordinator) -> None:
+        super().__init__(coordinator, DeviceKey.ERS, "ers_fault", "Störung Wohnraumlüftung")
+
+    @property
+    def icon(self) -> str:
+        return alarm_icon(self.is_on)
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool(self.coordinator.alarm_codes)
+
+    @property
+    def is_on(self) -> bool | None:
+        codes = self.coordinator.alarm_codes
+        if any(code in ERS_FAULTS for code in codes.values()):
+            return True
+        return False if len(codes) == 2 else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        codes = self.coordinator.alarm_codes
+        active = sorted(ERS_FAULTS.keys() & codes.values())
+        return {
+            "alarm_registers": codes,
+            "ers_fault_codes": active,
+            "ers_fault_messages": [ERS_FAULTS[code] for code in active],
+            "verification_status": "documented",
+        }
 
 
 class NibeFilterAlarm(NibeLocalEntity, BinarySensorEntity):

@@ -1,12 +1,12 @@
 ![NIBE](https://raw.githubusercontent.com/marcschmidt737-jpg/Nibe/main/custom_components/nibe/brand/logo.png)
 
-# NIBE für Home Assistant · v1.0.1
+# NIBE für Home Assistant · v1.0.2
 
 ## Deutsch
 
 [English](#english) · [Installation](#installation-und-update) · [Raumthermostat](#raumthermostat) · [Kompatibilität](COMPATIBILITY.md) · [Änderungen](CHANGELOG.md)
 
-**Stabile Version** · [Energie-Dashboard einrichten](#energie-dashboard)
+**Entwicklungsstand im Hauptzweig** · [Energie-Dashboard einrichten](#energie-dashboard)
 
 **Optionale Anlagenübersicht** · Das [NIBE Dashboard](https://github.com/marcschmidt737-jpg/nibe-Dashboard#in-home-assistant-einrichten) zeigt F2050, VVM S320, Heizkreis und ERS10-400 mit animierten Gerätegrafiken, Verläufen und frei zuweisbaren Entitäten. Die separate Karte lässt sich über den [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=marcschmidt737-jpg&repository=nibe-Dashboard&category=plugin) oder HACS als benutzerdefiniertes Dashboard hinzufügen. Schreibaktionen sind anfangs deaktiviert.
 
@@ -24,7 +24,7 @@ Die Referenzanlage nutzt **Home Assistant Core 2026.12.4** mit der integrierten 
 
 ## Lizenz und Rückmeldungen
 
-Die [Lizenz](LICENSE) erlaubt den privaten, nichtkommerziellen Dauerbetrieb und das Testen der unveränderten Integration auf eigenen oder selbst verwalteten Anlagen. Eine Einladung ist nicht erforderlich. Der Projektinhaber betreut das Repository allein. [Fehlerberichte](https://github.com/marcschmidt737-jpg/Nibe/issues), Funktionswünsche und Pull Requests aus Forks sind willkommen. Siehe [Mitwirkung](CONTRIBUTING.md) und [bekannte Einschränkungen](KNOWN_ISSUES.md).
+Der Projektcode und die eigene Dokumentation stehen unter der [MIT-Lizenz](LICENSE). Du darfst sie auch kommerziell nutzen, ändern und weitergeben. Behalte den Urheberrechts- und Lizenzhinweis in Kopien und wesentlichen Auszügen bei. Für Herstellerdaten, Logos, Marken und fremde Komponenten gelten die jeweiligen Rechte. Der Projektinhaber betreut das Repository allein. [Fehlerberichte](https://github.com/marcschmidt737-jpg/Nibe/issues), Funktionswünsche und Pull Requests aus Forks sind willkommen. Siehe [Mitwirkung](CONTRIBUTING.md) und [bekannte Einschränkungen](KNOWN_ISSUES.md).
 
 ## Installation und Update
 
@@ -231,6 +231,7 @@ Bei 1.000 erfassten Stunden, 200 Stunden Zuschlag und 2.400 Starts ergeben sich 
 - **PV-Energie.** I2180 erscheint im Energy log der F2050. Die historischen Werte der Referenzanlage sprechen für einen PV-bezogenen Wärmemengenzähler in kWh. Beide COP-Berechnungen lassen ihn außen vor. [NIBE-Registerliste, S. 15](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=15)
 - **Ventilatorstufe.** I1968 liefert an der getesteten Anlage die Stufen 0–10, dargestellt als 0–100 %. **Verdichter Status Detail** zeigt Standby (20), Abtauung (40) oder Heizbetrieb (60). Andere Codes bleiben unbekannt.
 - **Verdichter Status.** I141 wird durch 100 geteilt. Das Ergebnis 0 bedeutet Aus, 1 bedeutet An. Auch der Rohwert 1 gilt als An. Bei anderen Werten oder einem Lesefehler dient I1803 als Ersatz. 0 Hz bedeutet Aus, eine positive Frequenz An. Das Attribut `status_register` nennt die Quelle. NIBE führt I141 als Frequenzgrenze. Die Zustandsanzeige ist an der F2050-6 bestätigt. [NIBE-Registerliste](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=3)
+- **Störung Wohnraumlüftung** meldet für ERS 1 die [dokumentierten Codes](registeruebersicht.md#störungen-der-ers10-400) 113, 114, 115, 130, 270 und 388 aus I1975 und I1976. Das Dashboard ab 0.4.1 erkennt den Binärsensor anhand von `ers_fault_codes`. „Aus“ bedeutet, dass keiner dieser Codes sichtbar ist. Die zwei Alarmplätze können weitere Meldungen verdecken.
 - **Filtermeldung.** Code 222 an I1975 oder I1976 aktiviert die Erinnerung. Das Attribut `Wartung` folgt dem Alarm und bleibt bei unklarem Zustand leer. Weitere Alarme können die Meldung verdecken. [NIBE-Alarmcodes](https://www.nibe.eu/sv-se/support/larmkoder?sv.12.11473d79186620520971f59.route=%2Fall%2Fnoah&sv.target=12.11473d79186620520971f59)
 - **Wärmerückgewinnung.** Der Schätzwert beträgt 100 × (Zuluft − Außenluft) ÷ (Abluft − Außenluft), sofern der Nenner positiv ist. Bypass und Nachheizung können den Wert beeinflussen.
 
@@ -248,7 +249,7 @@ In einer Home-Assistant-Entwicklungsumgebung mit Modbus-Abhängigkeiten startet 
 
 [Deutsch](#deutsch) · [Install or update](#install-or-update) · [Room thermostat](#room-thermostat) · [Compatibility](COMPATIBILITY.md) · [Changelog](CHANGELOG.md)
 
-**NIBE for Home Assistant · v1.0.1 · Stable** · [Set up the Energy dashboard](#energy-dashboard)
+**NIBE for Home Assistant · v1.0.2 · Main branch** · [Set up the Energy dashboard](#energy-dashboard)
 
 **Optional system overview** · The [NIBE Dashboard](https://github.com/marcschmidt737-jpg/nibe-Dashboard#in-home-assistant-einrichten) brings the F2050, VVM S320, heating circuit and ERS10-400 together with animated equipment, history charts and configurable entity mappings. Add the separate card as a custom dashboard repository in the [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=marcschmidt737-jpg&repository=nibe-Dashboard&category=plugin) or HACS. Controls are off by default. The dashboard interface and setup instructions are in German.
 
@@ -266,7 +267,7 @@ The reference system uses **Home Assistant Core 2026.12.4** and its native Modbu
 
 ## License and feedback
 
-The [license](LICENSE) permits private, noncommercial use of the unmodified integration, including long-term operation and testing on systems you control. No invitation is required. The owner maintains the repository. [Issue reports](https://github.com/marcschmidt737-jpg/Nibe/issues), feature requests and pull requests from forks are welcome. See the [contribution policy](CONTRIBUTING.md) and [known limitations](KNOWN_ISSUES.md).
+The [MIT license](LICENSE) allows use, modification and redistribution of the project's own code and documentation, including commercial use. Retain the copyright and permission notices in copies or substantial portions. Third-party components, manufacturer data, trademarks and logos remain subject to their own terms. The owner maintains the repository. [Issue reports](https://github.com/marcschmidt737-jpg/Nibe/issues), feature requests and pull requests from forks are welcome. See the [contribution policy](CONTRIBUTING.md) and [known limitations](KNOWN_ISSUES.md).
 
 ## Install or update
 
@@ -473,6 +474,7 @@ Go to **Settings → Dashboards → Energy → Electricity** and add the heat pu
 - **PV energy** (I2180) appears in the F2050 energy log. Based on historical data, the operator identifies this as a PV-related heat meter in kWh on this installation. It is excluded from both COP calculations. [NIBE Modbus reference, page 15](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=15)
 - **Fan level** converts I1968 steps 0–10 to 0–100% on the tested unit. The displayed percentage represents a stage setting. **Compressor details** are a verified regular sensor showing standby (20), defrost (40) or heating (60). Unrecognized codes remain unknown.
 - **Compressor status** retains the original input 141 conversion (raw ÷ 100). A result of 0 means off and 1 means on. Raw 1 remains supported. For other values or a failed read, the sensor uses actual compressor frequency (1803), with 0 Hz off and positive frequency on. The `status_register` attribute identifies the source. NIBE describes 141 as a heating frequency limit. The operator confirmed the status on the F2050-6. [NIBE register list](https://headless.nibe.eu/download/18.64bc354518bf84a3225469/1700834020193/Modbus%20register%20S-serien%20V1.1.pdf#page=3)
+- **Störung Wohnraumlüftung** reports [documented ERS 1 codes](registeruebersicht.md#störungen-der-ers10-400) 113, 114, 115, 130, 270 and 388 from I1975 and I1976. Dashboard 0.4.1 detects the binary sensor via `ers_fault_codes`. Off means no matching code is visible. The two slots can mask other alarms.
 - **Filter reminder** checks alarm numbers 1975 and 1976 for code 222. The custom `Wartung` attribute mirrors the filter alarm and is null for an indeterminate state. The operator has verified the existing ERS functions, including stage selection. Other alarms can mask the reminder. [NIBE alarm codes](https://www.nibe.eu/sv-se/support/larmkoder?sv.12.11473d79186620520971f59.route=%2Fall%2Fnoah&sv.target=12.11473d79186620520971f59)
 - **Heat recovery** estimates 100 × (supply air − outdoor air) ÷ (extract air − outdoor air) when the denominator is positive. Bypass and post-heating can affect this value.
 

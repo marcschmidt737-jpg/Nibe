@@ -1,10 +1,12 @@
-# Prüfplan und bekannte Einschränkungen für v1.0.1
+# Prüfplan und bekannte Einschränkungen für v1.0.2
 
-Mit der Bestätigung von KI-48 und KI-51 sind die letzten offenen Prüfungen für v1.0.0 abgeschlossen. Der Betreiber hat alle drei Module sowie die Darstellung der Symbole bestätigt. Die Rückmeldungen gelten für die [Referenzanlage](COMPATIBILITY.md). Die [Lizenz](LICENSE) erlaubt auch den unveränderten privaten, nichtkommerziellen Dauerbetrieb.
+Mit der Bestätigung von KI-48 und KI-51 sind die letzten offenen Prüfungen für v1.0.0 abgeschlossen. Der Betreiber hat alle drei Module sowie die Darstellung der Symbole bestätigt. Die Rückmeldungen gelten für die [Referenzanlage](COMPATIBILITY.md). Ab diesem Stand gilt die [MIT-Lizenz](LICENSE).
 
 ## Prüfstand
 
 Für die Referenzanlage sind keine weiteren Prüfungen aus der bisherigen Liste offen. KI-40 bleibt zurückgestellt. Die [Einrichtung des Energie-Dashboards](README.md#energie-dashboard) ist anlagenspezifisch.
+
+- [ ] **KI-55 · ERS-Störungsmeldung** – Bei einer real auftretenden Störung den Code am Regler mit `ers_fault_codes` und dem Dashboard ab 0.4.1 vergleichen. Besonders auf 115 achten, da NIBE den BT22 in zwei Unterlagen unterschiedlich zuordnet. Keine Störung zu Testzwecken auslösen. Die Auswertung wurde mit simulierten Registerwerten geprüft.
 
 ## Voraussetzungen und Grenzen
 

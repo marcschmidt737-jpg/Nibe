@@ -327,3 +327,9 @@ Die erste stabile Version übernimmt den getesteten Funktionsstand von RC5 für 
 - Ein neuer Test prüft Klassen, Einheiten, Skalierung und Gerätezuordnung der drei Leistungswerte sowie der Zähler I3821 und I3823 bei ausgeblendeter Diagnose.
 - Die [Anleitung](README.md#energie-dashboard) erklärt, wie du die Inneneinheit als Teilverbraucher einrichtest und die erzeugte Wärme separat auswertest. Die Entitäts-IDs und Zählerstände bleiben erhalten.
 - [KI-48 und KI-51](KNOWN_ISSUES.md) sind nach Bestätigung durch den Betreiber abgeschlossen.
+
+## v1.0.2 — Störungen der Wohnraumlüftung und MIT-Lizenz
+
+- Die ERS10-400 erhält den Binärsensor „Störung Wohnraumlüftung“. Er zeigt dokumentierte Störungen von ERS 1 aus den zwei vorhandenen Alarmfeldern an und trennt sie von der Filterwartung.
+- Das Dashboard ab 0.4.1 kann die erkannten Codes automatisch zuordnen. Zusätzliche Modbus-Abfragen entfallen. Liveprüfung unter [KI-55](KNOWN_ISSUES.md).
+- Die [MIT-Lizenz](LICENSE) erlaubt Änderungen und Weitergabe einschließlich kommerzieller Nutzung.

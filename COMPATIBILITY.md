@@ -1,13 +1,13 @@
-# Compatibility · 1.0.1
+# Compatibility · 1.0.2
 
-Version 1.0.1 retains the devices, register addresses and units of 1.0.0. The register mappings come from one installation with a VVM S320 controller, an F2050-6 outdoor unit and an ERS10-400 ventilation unit. See the [test log](KNOWN_ISSUES.md) for individual checks.
+Version 1.0.2 retains the devices, register addresses and units of 1.0.0. The register mappings come from one installation with a VVM S320 controller, an F2050-6 outdoor unit and an ERS10-400 ventilation unit. See the [test log](KNOWN_ISSUES.md) for individual checks.
 
 | Component | Evidence | Scope and limitations |
 | --- | --- | --- |
 | NIBE VVM S320 | Field tested | Modbus TCP, heating circuit 1, BT50 room feedback, hot water and PV settings. Auto follows the heating curve. Heat adds BT50 room feedback. Both PV switches require a PV source configured on the main controller. |
 | NIBE F2050-6 | Field tested | EB101 / EP14, type 21, size 6. Includes compressor counters, defrost, energy and long-term COP. The separate hot water runtime correction passed field testing in RC4. |
 | NIBE F2050-10 | Simulated model detection only | Size code 10 is recognized. Device operation has not been tested. |
-| NIBE ERS10-400 | Field tested | ERS 1 / AZ30, five ventilation profiles, BT22 supply air, bypass and filter controls. No dedicated electrical power reading. |
+| NIBE ERS10-400 | Field tested | ERS 1 / AZ30, five ventilation profiles, BT22 supply air, bypass and filter controls. No dedicated electrical power reading. The new ERS 1 alarm decoding is based on documentation and simulated readings. Field confirmation is pending. |
 | Home Assistant Core 2026.12.4 | Reference environment | Requires the native Modbus integration and network access to the controller. |
 | Home Assistant Core 2026.9.0 | Declared minimum | Earlier versions are unsupported. The minimum version has not been tested separately. |
 

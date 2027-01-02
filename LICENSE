@@ -1,28 +1,21 @@
-NIBE Custom Integration — Private Noncommercial Use License
+MIT License
 
 Copyright (c) 2026 marcschmidt737-jpg and respective copyright holders.
-All rights reserved except as expressly granted below.
 
-Anyone may read and inspect the source. Anyone may download, install and
-run the unmodified integration on systems under their control for private,
-noncommercial use, including ongoing operation, testing and evaluation.
-No invitation or prior approval is required. You may keep backup copies
-for these purposes. Feedback is welcome.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-Anyone may use GitHub's fork and pull request tools to prepare and submit
-proposed changes to this project. You may make the copies and edits needed
-for that purpose. Permission to run the integration on equipment applies only
-to the unmodified integration distributed by the project owner.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-No other use, modification, redistribution, sublicensing or commercial
-exploitation is authorized without separate written permission. Keep this
-notice with permitted copies. These terms do not limit rights granted by
-GitHub's Terms of Service or rights that applicable law protects.
-
-This license covers only material the project owner has the right to license.
-Third-party software, manufacturer data, trademarks and logos remain subject
-to their respective rights and licenses. No endorsement by NIBE is implied.
-
-This software can change equipment settings.
-It is provided as is, without warranty to the extent permitted by law.
-Nothing here excludes liability that cannot legally be excluded.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

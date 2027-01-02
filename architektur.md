@@ -1,4 +1,4 @@
-# Architektur der NIBE-Integration v1.0.1
+# Architektur der NIBE-Integration v1.0.2
 
 ## Verbindung und Geräte
 
@@ -112,3 +112,7 @@ Die Werkskurven sind eine ausdrücklich gekennzeichnete **Näherung**. Für Kurv
 Die beiden VVM-Alarme werten ihren eigenen gültigen Code aus. Der ERS-Filteralarm übernimmt den bestehenden binären Zustand aus beiden Alarmplätzen. Bei einem fehlenden oder ungültigen Zustand gibt es keine Entwarnung. Die Symbolwechsel lösen keine zusätzlichen Registerabfragen aus.
 
 Die [optionale Karte](docs/nibe-icons.js) nutzt die [Entitäten und Zustände der HA-Oberfläche](https://developers.home-assistant.io/docs/frontend/data/). Sie unterscheidet die Fühler anhand des Symbols und bei Bedarf der Registeradresse. Bei der Abtauung verwendet sie den binären Zustand oder den Rohwert von I1805. Die Karte öffnet beim Anklicken die Entitätsdetails. Sie verändert weder das globale Theme noch die Steuerung der Anlage.
+
+## Störungen der Lüftung
+
+Der Coordinator liefert I1975 und I1976 aus derselben Abfrage. Der Binärsensor „Störung Wohnraumlüftung“ wertet [sechs Codes für ERS 1](registeruebersicht.md#störungen-der-ers10-400) aus und übergibt die Treffer über `ers_fault_codes` an die Dashboard-Karte. Filterwartung und der Schutz vor einem unbeabsichtigten Reset bleiben unabhängig davon. Es gibt keine zusätzlichen Modbus-Zugriffe.

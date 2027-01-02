@@ -1,4 +1,4 @@
-# NIBE-Registerübersicht für v1.0.1
+# NIBE-Registerübersicht für v1.0.2
 
 ## Herkunft und Leseschlüssel
 
@@ -163,3 +163,20 @@ Die Matrix enthält kein eindeutiges Filterbit für ERS 1. H119 ist das Interval
 | Keine Nummer verfügbar | Nicht verfügbar | leer |
 
 Der Taster „Alarm Filterwechsel zurücksetzen“ bietet die HA-Aktion „Drücken“ an. H22 ist laut [NIBE, Seite 11](https://www.nibe.eu/download/18.42a6470a1963dded290bb1/1746538843623/Technical%20information%20Modbus%20S-Series.pdf#page=11) ein allgemeiner Alarmreset. Ein eigenes Register nur für die ERS-Filterwartung ist in der Matrix nicht vorhanden. Vor den beiden Schreibvorgängen 0 und 1 liest die Integration jeweils beide Alarmnummern erneut. Sie benötigt mindestens einmal 222 und sonst nur 0 oder 222. Ein anderer Code oder ein unvollständiges Wertepaar sperrt den Reset. Verdeckte oder zeitgleich neu auftretende Alarme sind möglich. Vorher am Regler prüfen. Der Taster verändert H119 nicht. Der geprüfte Funktionsumfang bleibt in der Nutzungsphase unverändert. Die [Prüfliste](KNOWN_ISSUES.md) enthält das Messprotokoll.
+
+## Störungen der ERS10-400
+
+Die [Matrix](registermatrix.csv) enthält für ERS 1 (AZ30) keinen eigenen Sammelstörkontakt. I134 ist der Relaisstatus, I358 eine Blockierung und I2195 eine anlagenweite Alarmklasse. Keiner dieser Werte allein belegt eine ERS-Störung.
+
+Der Binärsensor **Störung Wohnraumlüftung** nutzt die bereits gelesenen Alarmnummern I1975 und I1976. Die Zuordnung gilt für die VVM S320 mit ERS 1. Grundlage sind der [Alarmkatalog der S-Serie](https://www.nibe.eu/sv-se/support/larmkoder?sv.12.11473d79186620520971f59.route=%2Fall%2Fnoah&sv.target=12.11473d79186620520971f59) und die [NIBE-Liste der A-Alarme, S. 1–3](https://headless.nibe.eu/download/18.63a538118cfe56782c1087/1705998315513/Kopia%20av%20Alarmslist%20A-Larm.pdf).
+
+| Code | Zuordnung |
+| --- | --- |
+| 113 / 114 | Fühlerfehler BT20 Abluft / BT21 Fortluft |
+| 115 / 130 | Fühlerfehler BT22 Zuluft / BT23 Außenluft |
+| 270 | Kommunikationsstörung mit ERS 1 |
+| 388 | ERS 1 durch Niveauschalter blockiert |
+
+Für 115 nennt der S-Katalog AZ30-BT22, die PDF-Liste AZ20-BT22. Die Auswertung folgt dem S-Katalog und der BT22-Zuordnung der Referenzanlage. Die Bestätigung im Feld steht aus. Andere Lüftungsgeräte und ERS-S40-spezifische Codes sind ausgenommen. Code 222 bleibt eine Wartungsmeldung.
+
+Ein Treffer genügt für „Ein“. Zwei gültige Werte ohne Treffer ergeben „Aus“. Bei nur einem gültigen Wert ohne Treffer bleibt der Zustand unbekannt, ohne gültige Werte ist der Sensor nicht verfügbar. Die Attribute `alarm_registers`, `ers_fault_codes` und `ers_fault_messages` zeigen die gelesenen Nummern und die erkannten ERS-Meldungen. Die zwei Plätze zeigen möglicherweise nur einen Teil aller anstehenden Alarme.

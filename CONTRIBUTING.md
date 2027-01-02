@@ -5,9 +5,9 @@ Issues, feature requests and pull requests from forks are welcome. Describe the
 device model, firmware, integration version and expected behavior. Remove IP
 addresses, serial numbers, credentials and personal information from logs.
 
-The [license](LICENSE) permits ongoing private, noncommercial operation and
-testing of the unmodified integration on systems you control. No invitation or
-repository write access is required. Follow the [German](README.md#installation-und-update)
+Under the [MIT license](LICENSE) you can fork, modify and distribute the code,
+including for commercial use. Keep the copyright and permission notices with
+copies or substantial portions. Direct write access remains with the maintainer. Follow the [German](README.md#installation-und-update)
 or [English](README.md#install-or-update) installation guide and check the
 [test plan](KNOWN_ISSUES.md) before reporting an issue.
 

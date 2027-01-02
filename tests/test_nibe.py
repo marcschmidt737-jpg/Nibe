@@ -10,7 +10,7 @@ from homeassistant.components.climate import HVACMode
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.nibe import _remove_retired_entities, _setup_options, sensor
-from custom_components.nibe.binary_sensor import NibeFilterAlarm, NibeStateSensor
+from custom_components.nibe.binary_sensor import NibeErsFault, NibeFilterAlarm, NibeStateSensor
 from custom_components.nibe.button import NibeFilterResetButton
 from custom_components.nibe.config_flow import NibeOptionsFlow
 from custom_components.nibe.const import (
@@ -361,6 +361,34 @@ class TestControls(unittest.IsolatedAsyncioTestCase):
         for code, expected in ((6, 6), (10, 10), (0, None), (21, None), (255, None)):
             self.coordinator.data = snapshot(eb101_size=code)
             self.assertEqual(capacity.native_value, expected)
+
+    def test_ers_fault_uses_only_documented_first_unit_codes(self):
+        fault = NibeErsFault(self.coordinator)
+        reminder = NibeFilterAlarm(self.coordinator)
+        for code in (113, 114, 115, 130, 270, 388):
+            for a, b in ((code, 222), (222, code), (code, code)):
+                self.coordinator.data = snapshot(alarm_number=a, alarm_number_general=b)
+                self.assertIs(fault.is_on, True)
+                self.assertEqual(fault.extra_state_attributes["ers_fault_codes"], [code])
+                self.assertIs(reminder.is_on, 222 in (a, b))
+        for code in (0, 221, 222, 389, 423, 434, 999):
+            self.coordinator.data = snapshot(alarm_number=code, alarm_number_general=0)
+            self.assertIs(fault.is_on, False)
+        self.coordinator.data = snapshot(alarm_number=388, alarm_number_general=113)
+        self.assertEqual(fault.extra_state_attributes["ers_fault_codes"], [113, 388])
+
+    def test_ers_fault_partial_and_stale_data(self):
+        fault = NibeErsFault(self.coordinator)
+        self.coordinator.data = snapshot(alarm_number=65535, alarm_number_general=0)
+        self.assertIsNone(fault.is_on)
+        self.assertEqual(fault.icon, "mdi:help-circle-outline")
+        self.coordinator.data = snapshot(alarm_number_general=270)
+        self.assertTrue(fault.available)
+        self.assertIs(fault.is_on, True)
+        self.coordinator.last_update_success = False
+        self.assertFalse(fault.available)
+        self.assertIsNone(fault.is_on)
+        self.assertEqual(fault.extra_state_attributes["ers_fault_codes"], [])
 
     def test_alarm_icons_follow_valid_live_readings(self):
         alarms = [
